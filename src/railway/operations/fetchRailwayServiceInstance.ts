@@ -12,7 +12,7 @@ export const fetchRailwayServiceInstance = makeApiOperation({
   input: z.object({ serviceId: z.string().min(1), environmentId: z.string().min(1) }),
   toRequest: (variables) => ({
     query:
-      'query($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { latestDeployment { id status } domains { serviceDomains { domain } } source { repo } } }',
+      'query($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { latestDeployment { id status } domains { serviceDomains { domain } } source { repo image } preDeployCommand } }',
     variables,
   }),
   parse: ({ body }) =>

@@ -1,4 +1,5 @@
 import { defineApiOperations } from '@inixiative/api-client/operation';
+import { commitRailwayEnvironmentPatch } from './operations/commitRailwayEnvironmentPatch.ts';
 import { createRailwayBucket } from './operations/createRailwayBucket.ts';
 import { createRailwayDeploymentTrigger } from './operations/createRailwayDeploymentTrigger.ts';
 import { createRailwayEnvironment } from './operations/createRailwayEnvironment.ts';
@@ -15,6 +16,7 @@ import { fetchRailwayBucketCredentials } from './operations/fetchRailwayBucketCr
 import { fetchRailwayBucketsPage } from './operations/fetchRailwayBucketsPage.ts';
 import { fetchRailwayDeployment } from './operations/fetchRailwayDeployment.ts';
 import { fetchRailwayDeploymentTriggersPage } from './operations/fetchRailwayDeploymentTriggersPage.ts';
+import { fetchRailwayEnvironmentConfig } from './operations/fetchRailwayEnvironmentConfig.ts';
 import { fetchRailwayEnvironmentsPage } from './operations/fetchRailwayEnvironmentsPage.ts';
 import { fetchRailwayProjectsPage } from './operations/fetchRailwayProjectsPage.ts';
 import { fetchRailwayService } from './operations/fetchRailwayService.ts';
@@ -43,9 +45,11 @@ export const railwayOperations = defineApiOperations({
   'deploymentTriggers.list': fetchRailwayDeploymentTriggersPage,
   'deployments.read': fetchRailwayDeployment,
   'deployments.stop': stopRailwayDeployment,
+  'environments.commitPatch': commitRailwayEnvironmentPatch,
   'environments.create': createRailwayEnvironment,
   'environments.delete': deleteRailwayEnvironment,
   'environments.list': fetchRailwayEnvironmentsPage,
+  'environments.readConfig': fetchRailwayEnvironmentConfig,
   'environments.rename': renameRailwayEnvironment,
   'projects.create': createRailwayProject,
   'projects.list': fetchRailwayProjectsPage,

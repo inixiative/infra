@@ -1,13 +1,20 @@
-import { beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ApiError } from '@inixiative/api-client';
 import {
   type ArchiveDeployment,
   connectRailwayServiceToGitHub,
   ensureRailwayBucket,
+  ensureRailwayBucketInstance,
   ensureRailwayDatabase,
   ensureRailwayProject,
   ensureRailwayVolume,
+  fetchRailwayCliToken,
+  fetchRailwayServiceVolume,
   makeBearerClient,
+  RAILWAY_BUCKET_INSTANCE_REGION,
   railwayInfrastructureResourceServices as railway,
   railwayArchiveHostingServices as railwayArchive,
   railwayOperations,
@@ -37,7 +44,9 @@ type Service = {
   deploymentStatus?: string;
   domain?: string;
   volumeMounts: string[];
-  triggers: { id: string; repository: string; branch: string }[];
+  attachedVolumes: { id: string; name: string; deletedAt: string | null }[];
+  preDeployCommand?: string[];
+  triggers: { id: string; repository: string; branch: string; provider: string }[];
 };
 
 const state = {
@@ -60,6 +69,13 @@ const state = {
   queries: [] as string[],
   answerFalse: undefined as string | undefined,
   bucketCredentialsReady: true,
+  bucketCredentialSets: 1,
+  bucketInstances: {} as Record<
+    string,
+    { region: string; isCreated?: boolean; isDeleted?: boolean }
+  >,
+  unmergedChangesCount: 0,
+  patches: [] as { environmentId: string; patch: unknown; commitMessage?: string }[],
   workspaces: [{ id: 'workspace-1', name: 'Team Workspace' }],
 };
 
@@ -89,6 +105,7 @@ const operationOf = (query: string) =>
     'volumeUpdate',
     'volumeCreate',
     'environmentRename',
+    'environmentPatchCommit',
     'environment',
     'variableCollectionUpsert',
     'variables',
@@ -179,6 +196,7 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
         name: String(input.name),
         variables: {},
         volumeMounts: [],
+        attachedVolumes: [],
         triggers: [],
       };
       state.services.set(created.id, created);
@@ -199,18 +217,46 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
     }
     case 'environment': {
       const mounts = [...state.services.values()].flatMap((item) =>
-        item.volumeMounts.map((mountPath) => ({ serviceId: item.id, mountPath })),
+        item.volumeMounts.map((mountPath, index) => {
+          const attached = item.attachedVolumes[index];
+          return {
+            serviceId: item.id,
+            mountPath,
+            deletedAt: attached?.deletedAt ?? null,
+            volume: { id: attached?.id ?? '', name: attached?.name ?? '' },
+          };
+        }),
       );
       return {
         environment: {
           volumeInstances: pagedEdges(mounts, variables.after),
+          unmergedChangesCount: state.unmergedChangesCount,
+          config: { buckets: state.bucketInstances },
         },
       };
+    }
+    case 'environmentPatchCommit': {
+      state.patches.push({
+        environmentId: String(variables.environmentId),
+        patch: variables.patch,
+        commitMessage:
+          typeof variables.commitMessage === 'string' ? variables.commitMessage : undefined,
+      });
+      const { buckets = {} } = variables.patch as {
+        buckets?: Record<string, { region: string; isCreated?: boolean }>;
+      };
+      Object.assign(state.bucketInstances, buckets);
+      return { environmentPatchCommit: 'patch-1' };
     }
     case 'volumeCreate': {
       const volumeId = nextId('vol');
       if (service) {
         service.volumeMounts.push(String(input.mountPath));
+        service.attachedVolumes.push({
+          id: volumeId,
+          name: `${service.name}-vol`,
+          deletedAt: null,
+        });
         const project = state.projects.get(service.projectId);
         project?.volumes.push({ id: volumeId, name: `${service.name}-vol` });
       }
@@ -233,9 +279,13 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
       return { variableCollectionUpsert: true };
     case 'serviceInstanceUpdate': {
       if (state.answerFalse === 'serviceInstanceUpdate') return { serviceInstanceUpdate: false };
-      const update = variables.input as { source?: { image?: string; repo?: string } };
+      const update = variables.input as {
+        source?: { image?: string; repo?: string };
+        preDeployCommand?: string[];
+      };
       if (service && update.source?.image) service.image = update.source.image;
       if (service && update.source?.repo) service.repo = update.source.repo;
+      if (service && update.preDeployCommand) service.preDeployCommand = update.preDeployCommand;
       return { serviceInstanceUpdate: true };
     }
     case 'serviceInstanceDeployV2': {
@@ -280,6 +330,7 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
         id: nextId('trig'),
         repository: String(input.repository),
         branch: String(input.branch),
+        provider: 'github',
       };
       service?.triggers.push(trigger);
       return { deploymentTriggerCreate: { id: trigger.id } };
@@ -293,7 +344,9 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
             ? { id: service.deploymentId, status: service.deploymentStatus }
             : null,
           domains: { serviceDomains: service.domain ? [{ domain: service.domain }] : [] },
-          source: service.repo ? { repo: service.repo } : null,
+          source:
+            service.repo || service.image ? { repo: service.repo, image: service.image } : null,
+          preDeployCommand: service.preDeployCommand ?? null,
         },
       };
     case 'serviceDomainCreate':
@@ -306,16 +359,16 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
       return { bucketCreate: bucket };
     }
     case 'bucketS3Credentials':
-      if (!state.bucketCredentialsReady) return { bucketS3Credentials: null };
+      if (!state.bucketCredentialsReady) return { bucketS3Credentials: [] };
       return {
-        bucketS3Credentials: {
+        bucketS3Credentials: Array.from({ length: state.bucketCredentialSets }, () => ({
           bucketName: `s3-${String(variables.bucketId)}`,
           accessKeyId: 'AKIA_TEST',
           secretAccessKey: 'SECRET_TEST',
           region: 'auto',
           endpoint: 'https://storage.railway.app',
           urlStyle: 'path',
-        },
+        })),
       };
     case 'projectScheduleDelete':
       state.scheduledDeletes.push(String(variables.id));
@@ -381,6 +434,10 @@ const resetState = () => {
   state.queries.length = 0;
   state.answerFalse = undefined;
   state.bucketCredentialsReady = true;
+  state.bucketCredentialSets = 1;
+  state.bucketInstances = {};
+  state.unmergedChangesCount = 0;
+  state.patches.length = 0;
   state.workspaces = [{ id: 'workspace-1', name: 'Team Workspace' }];
 };
 
@@ -643,8 +700,19 @@ describe('railwayInfrastructureResourceServices and shared Railway services', ()
     });
     expect((await readInstance()).sourceRepo).toBe('inixiative/kingdom');
     expect(state.services.get(serviceId)?.triggers).toEqual([
-      { id: expect.any(String), repository: 'inixiative/kingdom', branch: 'main' },
+      {
+        id: expect.any(String),
+        repository: 'inixiative/kingdom',
+        branch: 'main',
+        provider: 'github',
+      },
     ]);
+    const { nodes: triggers } = await railwayOperations['deploymentTriggers.list'](client, {
+      projectId,
+      serviceId,
+      environmentId,
+    });
+    expect(triggers[0]?.provider).toBe('github');
 
     const bucket = await ensureRailwayBucket(client, { projectId, name: 'assets' });
     const bucketAgain = await ensureRailwayBucket(client, { projectId, name: 'assets' });
@@ -655,7 +723,23 @@ describe('railwayInfrastructureResourceServices and shared Railway services', ()
       environmentId,
       projectId,
     });
-    expect(credentials.accessKeyId).toBe('AKIA_TEST');
+    expect(credentials).toEqual({
+      bucket: `s3-${bucket.id}`,
+      accessKeyId: 'AKIA_TEST',
+      secretAccessKey: 'SECRET_TEST',
+      region: 'auto',
+      endpoint: 'https://storage.railway.app',
+      urlStyle: 'path',
+    });
+    state.bucketCredentialSets = 2;
+    await expect(
+      railwayOperations['bucketCredentials.read'](client, {
+        bucketId: bucket.id,
+        environmentId,
+        projectId,
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    state.bucketCredentialSets = 1;
 
     const renamed = await railwayOperations['services.rename'](client, {
       serviceId,
@@ -676,6 +760,122 @@ describe('railwayInfrastructureResourceServices and shared Railway services', ()
     await expect(
       railwayOperations['projects.list'](client, { workspaceId: '' }),
     ).rejects.toMatchObject({ code: 'invalid_request' });
+  });
+
+  it('sets and reads back a pre-deploy command, and reads an image source', async () => {
+    const { projectId, environmentId } = await ensureRailwayProject(client, {
+      name: 'predeploy',
+      workspaceId: 'workspace-1',
+    });
+    const { id: serviceId } = await railwayOperations['services.create'](client, {
+      projectId,
+      environmentId,
+      name: 'api',
+    });
+    const read = () =>
+      railwayOperations['serviceInstances.read'](client, { serviceId, environmentId });
+    expect((await read()).preDeployCommand).toEqual([]);
+    await railwayOperations['serviceInstances.update'](client, {
+      serviceId,
+      environmentId,
+      update: { preDeployCommand: ['bun run db:push'], source: { image: 'node:22' } },
+    });
+    expect(state.queries.at(-1)).toContain('ServiceInstanceUpdateInput!');
+    const instance = await read();
+    expect(instance.preDeployCommand).toEqual(['bun run db:push']);
+    expect(instance.sourceImage).toBe('node:22');
+    expect(instance.sourceRepo).toBeUndefined();
+  });
+
+  it('reads a pre-deploy command Railway stored as one string', async () => {
+    const stub = stubSend(() =>
+      Response.json({
+        data: {
+          serviceInstance: {
+            latestDeployment: null,
+            domains: { serviceDomains: [] },
+            source: { repo: 'inixiative/kingdom', image: null },
+            preDeployCommand: 'bun run migrate',
+          },
+        },
+      }),
+    );
+    const stubClient = makeBearerClient({
+      baseUrl,
+      token: async () => FAKE_TOKEN,
+      send: stub.send,
+    });
+    const instance = await railwayOperations['serviceInstances.read'](stubClient, {
+      serviceId: 'svc-1',
+      environmentId: 'env-1',
+    });
+    expect(instance).toMatchObject({
+      sourceRepo: 'inixiative/kingdom',
+      sourceImage: undefined,
+      preDeployCommand: ['bun run migrate'],
+    });
+  });
+
+  it('finds the volume attached to a service, ignoring deleted ones, and refuses two', async () => {
+    const { projectId, environmentId } = await ensureRailwayProject(client, {
+      name: 'volumes',
+      workspaceId: 'workspace-1',
+    });
+    const { id: serviceId } = await railwayOperations['services.create'](client, {
+      projectId,
+      environmentId,
+      name: 'db',
+    });
+    const find = () => fetchRailwayServiceVolume(client, { projectId, environmentId, serviceId });
+    expect(await find()).toBeNull();
+    await ensureRailwayVolume(client, { projectId, environmentId, serviceId, mountPath: '/data' });
+    const attached = state.services.get(serviceId)?.attachedVolumes ?? [];
+    expect(await find()).toEqual({ id: attached[0]?.id ?? '', name: 'db-vol' });
+
+    const first = attached[0];
+    if (first) first.deletedAt = '2026-11-01T00:00:00Z';
+    expect(await find()).toBeNull();
+    await ensureRailwayVolume(client, { projectId, environmentId, serviceId, mountPath: '/data' });
+    expect(state.services.get(serviceId)?.volumeMounts).toEqual(['/data', '/data']);
+
+    await ensureRailwayVolume(client, { projectId, environmentId, serviceId, mountPath: '/cache' });
+    await expect(find()).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('creates a bucket instance in an environment once, refusing staged changes and a deleted instance', async () => {
+    const environmentId = 'env-buckets';
+    await ensureRailwayBucketInstance(client, { bucketId: 'bkt-a', environmentId });
+    expect(state.patches).toEqual([
+      {
+        environmentId,
+        patch: {
+          buckets: { 'bkt-a': { region: RAILWAY_BUCKET_INSTANCE_REGION, isCreated: true } },
+        },
+        commitMessage: 'Provision storage bucket',
+      },
+    ]);
+    await ensureRailwayBucketInstance(client, { bucketId: 'bkt-a', environmentId });
+    expect(state.patches).toHaveLength(1);
+    expect(state.queries.find((query) => query.includes('config('))).toContain(
+      'environment(id: $id) { unmergedChangesCount config(decryptVariables: false) }',
+    );
+
+    state.unmergedChangesCount = 2;
+    await expect(
+      ensureRailwayBucketInstance(client, { bucketId: 'bkt-b', environmentId }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    state.unmergedChangesCount = 0;
+
+    state.bucketInstances['bkt-c'] = { region: 'sjc', isDeleted: true };
+    await expect(
+      ensureRailwayBucketInstance(client, { bucketId: 'bkt-c', environmentId }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    expect(state.patches).toHaveLength(1);
+
+    await ensureRailwayBucketInstance(client, { bucketId: 'bkt-d', environmentId, region: 'ams' });
+    expect(state.patches.at(-1)?.patch).toEqual({
+      buckets: { 'bkt-d': { region: 'ams', isCreated: true } },
+    });
   });
 
   it('selects a field under environmentRename and pages buckets', async () => {
@@ -760,7 +960,7 @@ describe('railwayInfrastructureResourceServices and shared Railway services', ()
       expect(key).toBe(operation.definition.key);
       expect(operation.definition.response).toBe('graphql');
     }
-    expect(Object.keys(railwayOperations)).toHaveLength(35);
+    expect(Object.keys(railwayOperations)).toHaveLength(37);
   });
 });
 
@@ -981,5 +1181,77 @@ describe('Railway operations template init uses in place of the CLI', () => {
     const settled = graphqlClient(() => ({ workflowStatus: { status: statuses.shift() } }));
     await waitForRailwayWorkflow(settled.client, { workflowId: 'wf' }, { intervalMs: 1 });
     expect(statuses).toEqual([]);
+  });
+});
+
+describe('fetchRailwayCliToken', () => {
+  let directory = '';
+  afterEach(async () => {
+    if (directory) await rm(directory, { recursive: true, force: true });
+  });
+  const nowMs = 1_800_000_000_000;
+  const now = () => nowMs;
+  const login = (user: Record<string, unknown>) => JSON.stringify({ user, projects: {} });
+
+  it('reads a fresh OAuth access token without running the CLI', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'railway-cli-'));
+    const configPath = join(directory, 'config.json');
+    await writeFile(
+      configPath,
+      login({ accessToken: 'fresh', refreshToken: 'r', tokenExpiresAt: nowMs / 1000 + 3600 }),
+    );
+    const command = join(directory, 'no-such-railway-cli');
+    expect(await fetchRailwayCliToken({ configPath, command, now })).toBe('fresh');
+  });
+
+  it('reads a legacy token, which never expires', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'railway-cli-'));
+    const configPath = join(directory, 'config.json');
+    await writeFile(configPath, login({ token: 'legacy' }));
+    expect(await fetchRailwayCliToken({ configPath, now })).toBe('legacy');
+  });
+
+  it('lets the CLI refresh an expiring login, then reads what it stored', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'railway-cli-'));
+    const configPath = join(directory, 'config.json');
+    await writeFile(
+      configPath,
+      login({ accessToken: 'stale', refreshToken: 'r1', tokenExpiresAt: nowMs / 1000 + 30 }),
+    );
+    const refreshed = login({
+      accessToken: 'refreshed',
+      refreshToken: 'r2',
+      tokenExpiresAt: nowMs / 1000 + 3600,
+    });
+    const command = join(directory, 'railway');
+    await writeFile(
+      command,
+      `#!/bin/sh\n[ "$1 $2" = "whoami --json" ] || exit 1\ncat > '${configPath}' <<'JSON'\n${refreshed}\nJSON\necho '{}'\n`,
+    );
+    await chmod(command, 0o755);
+    expect(await fetchRailwayCliToken({ configPath, command, now })).toBe('refreshed');
+  });
+
+  it('is an expired login when the CLI cannot refresh it', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'railway-cli-'));
+    const configPath = join(directory, 'config.json');
+    await writeFile(configPath, login({ accessToken: 'stale', tokenExpiresAt: nowMs / 1000 }));
+    const command = join(directory, 'railway');
+    await writeFile(command, '#!/bin/sh\nexit 1\n');
+    await chmod(command, 0o755);
+    await expect(fetchRailwayCliToken({ configPath, command, now })).rejects.toMatchObject({
+      code: 'provider_authentication_expired',
+    });
+  });
+
+  it('says the CLI is not installed when there is no login and no CLI', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'railway-cli-'));
+    await expect(
+      fetchRailwayCliToken({
+        configPath: join(directory, 'missing.json'),
+        command: join(directory, 'no-such-railway-cli'),
+        now,
+      }),
+    ).rejects.toMatchObject({ code: 'cli_not_installed' });
   });
 });

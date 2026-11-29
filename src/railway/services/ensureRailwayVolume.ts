@@ -18,7 +18,10 @@ export const ensureRailwayVolume = async (
   const volumes = await fetchAllRailwayNodes((page) =>
     fetchRailwayVolumeInstancesPage(client, { ...page, projectId, environmentId }, options),
   );
-  if (volumes.some((volume) => volume.serviceId === serviceId && volume.mountPath === mountPath))
-    return;
+  const isMounted = volumes.some(
+    (volume) =>
+      volume.serviceId === serviceId && volume.mountPath === mountPath && !volume.deletedAt,
+  );
+  if (isMounted) return;
   await createRailwayVolume(client, input, options);
 };
