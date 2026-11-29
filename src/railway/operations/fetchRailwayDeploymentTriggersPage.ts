@@ -16,13 +16,18 @@ export const fetchRailwayDeploymentTriggersPage = makeApiOperation({
   }),
   toRequest: ({ first = 100, ...variables }) => ({
     query:
-      'query($projectId: String!, $serviceId: String!, $environmentId: String!, $first: Int, $after: String) { deploymentTriggers(projectId: $projectId, serviceId: $serviceId, environmentId: $environmentId, first: $first, after: $after) { edges { node { id branch repository } } pageInfo { hasNextPage endCursor } } }',
+      'query($projectId: String!, $serviceId: String!, $environmentId: String!, $first: Int, $after: String) { deploymentTriggers(projectId: $projectId, serviceId: $serviceId, environmentId: $environmentId, first: $first, after: $after) { edges { node { id branch repository provider } } pageInfo { hasNextPage endCursor } } }',
     variables: { ...variables, first },
   }),
   parse: ({ body }) =>
     railwayPage(
       body,
       'deploymentTriggers',
-      z.object({ id: z.string().min(1), branch: z.string(), repository: z.string() }),
+      z.object({
+        id: z.string().min(1),
+        branch: z.string(),
+        repository: z.string(),
+        provider: z.string(),
+      }),
     ),
 });

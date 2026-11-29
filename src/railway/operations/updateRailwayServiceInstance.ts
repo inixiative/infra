@@ -19,6 +19,7 @@ export const updateRailwayServiceInstance = makeApiOperation({
       rootDirectory: z.string().optional(),
       buildCommand: z.string().optional(),
       startCommand: z.string().optional(),
+      preDeployCommand: z.array(z.string().min(1)).optional(),
       sleepApplication: z.boolean().optional(),
     }),
   }),

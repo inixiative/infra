@@ -20,9 +20,12 @@ export const fetchRailwayBucketCredentials = makeApiOperation({
     variables,
   }),
   parse: ({ body }) => {
-    const credentials = railwayBucketCredentialsSchema.safeParse(
-      z.object({ bucketS3Credentials: z.unknown() }).parse(body).bucketS3Credentials,
-    );
+    const sets =
+      z.object({ bucketS3Credentials: z.array(z.unknown()).nullish() }).parse(body)
+        .bucketS3Credentials ?? [];
+    if (sets.length > 1)
+      throw new ApiError('conflict', 409, null, 'bucket has more than one credential set');
+    const credentials = railwayBucketCredentialsSchema.safeParse(sets[0]);
     // why: Railway answers before a new bucket's keys exist; asking again later succeeds.
     if (!credentials.success) throw new ApiError('provider_temporarily_unavailable');
     return credentials.data;
