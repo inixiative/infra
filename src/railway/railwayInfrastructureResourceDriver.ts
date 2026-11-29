@@ -1,11 +1,11 @@
 import type {
-  WorkloadCredentials,
-  WorkloadDriver,
-  WorkloadHandle,
-  WorkloadRuntimeState,
-  WorkloadSpec,
-  WorkloadStatus,
-  WorkloadUsage,
+  InfrastructureResourceCredentials,
+  InfrastructureResourceDriver,
+  InfrastructureResourceHandle,
+  InfrastructureResourceRuntimeState,
+  InfrastructureResourceSpec,
+  InfrastructureResourceStatus,
+  InfrastructureResourceUsage,
 } from '../core/contracts.ts';
 import { assertNoEgressAllowlist, InfraError, requireNonEmpty } from '../core/infraError.ts';
 import {
@@ -21,7 +21,7 @@ import {
   upsertRailwayServiceVariables,
 } from './railwayResources.ts';
 
-const requireRailwayToken = (credentials: WorkloadCredentials): string => {
+const requireRailwayToken = (credentials: InfrastructureResourceCredentials): string => {
   if (!credentials.token) {
     throw new InfraError('authentication_failed', 'Railway API token is required', {
       provider: 'railway',
@@ -30,14 +30,19 @@ const requireRailwayToken = (credentials: WorkloadCredentials): string => {
   return credentials.token;
 };
 
-const requireEnvironmentId = (credentials: WorkloadCredentials, handle: WorkloadHandle): string =>
+const requireEnvironmentId = (
+  credentials: InfrastructureResourceCredentials,
+  handle: InfrastructureResourceHandle,
+): string =>
   requireNonEmpty(
     handle.environmentId ?? credentials.environmentId,
     'Railway environmentId',
     'railway',
   );
 
-const mapRailwayDeploymentState = (status: string | undefined): WorkloadRuntimeState => {
+const mapRailwayDeploymentState = (
+  status: string | undefined,
+): InfrastructureResourceRuntimeState => {
   switch (status) {
     case 'SUCCESS':
       return 'running';
@@ -62,12 +67,12 @@ const mapRailwayDeploymentState = (status: string | undefined): WorkloadRuntimeS
   }
 };
 
-export const railwayWorkloadDriver: WorkloadDriver = {
+export const railwayInfrastructureResourceDriver: InfrastructureResourceDriver = {
   provider: 'railway',
-  provisionWorkload: async (
-    credentials: WorkloadCredentials,
-    spec: WorkloadSpec,
-  ): Promise<WorkloadHandle> => {
+  provisionInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    spec: InfrastructureResourceSpec,
+  ): Promise<InfrastructureResourceHandle> => {
     const token = requireRailwayToken(credentials);
     assertNoEgressAllowlist(spec.egressAllowlist, 'railway');
 
@@ -77,7 +82,7 @@ export const railwayWorkloadDriver: WorkloadDriver = {
       if (!projectId && !credentials.workspaceId) {
         throw new InfraError(
           'invalid_request',
-          'Railway workload provisioning requires either (projectId + environmentId), projectId, or workspaceId',
+          'Railway infrastructure resource provisioning requires either (projectId + environmentId), projectId, or workspaceId',
           { provider: 'railway' },
         );
       }
@@ -160,7 +165,7 @@ export const railwayWorkloadDriver: WorkloadDriver = {
 
     return {
       provider: 'railway',
-      workloadId: serviceId,
+      externalId: serviceId,
       name: spec.name,
       url,
       memoryMb: spec.memoryMb,
@@ -170,15 +175,15 @@ export const railwayWorkloadDriver: WorkloadDriver = {
       metadata: { deploymentId },
     };
   },
-  suspendWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  suspendInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const token = requireRailwayToken(credentials);
     const environmentId = requireEnvironmentId(credentials, handle);
     const instance = await fetchRailwayServiceInstance(
       token,
-      handle.workloadId,
+      handle.externalId,
       environmentId,
       credentials.apiUrl,
     );
@@ -192,15 +197,15 @@ export const railwayWorkloadDriver: WorkloadDriver = {
       metadata: deploymentId ? { ...handle.metadata, deploymentId } : handle.metadata,
     };
   },
-  wakeWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  wakeInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const token = requireRailwayToken(credentials);
     const environmentId = requireEnvironmentId(credentials, handle);
     const deploymentId = await deployRailwayServiceInstance(
       token,
-      handle.workloadId,
+      handle.externalId,
       environmentId,
       {},
       credentials.apiUrl,
@@ -211,15 +216,15 @@ export const railwayWorkloadDriver: WorkloadDriver = {
       metadata: { ...handle.metadata, deploymentId },
     };
   },
-  fetchWorkloadStatus: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadStatus> => {
+  fetchInfrastructureResourceStatus: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceStatus> => {
     const token = requireRailwayToken(credentials);
     const environmentId = requireEnvironmentId(credentials, handle);
     const instance = await fetchRailwayServiceInstance(
       token,
-      handle.workloadId,
+      handle.externalId,
       environmentId,
       credentials.apiUrl,
     );
@@ -227,7 +232,7 @@ export const railwayWorkloadDriver: WorkloadDriver = {
     const domain = instance.domains[0];
     return {
       provider: 'railway',
-      workloadId: handle.workloadId,
+      externalId: handle.externalId,
       state: mapRailwayDeploymentState(instance.latestDeployment?.status),
       providerState,
       region: handle.region,
@@ -237,15 +242,18 @@ export const railwayWorkloadDriver: WorkloadDriver = {
       updatedAt: new Date().toISOString(),
     };
   },
-  fetchWorkloadUsage: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadUsage> => {
-    await railwayWorkloadDriver.fetchWorkloadStatus(credentials, handle);
+  fetchInfrastructureResourceUsage: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceUsage> => {
+    await railwayInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+      credentials,
+      handle,
+    );
     const nowIso = new Date().toISOString();
     return {
       provider: 'railway',
-      workloadId: handle.workloadId,
+      externalId: handle.externalId,
       memoryMb: handle.memoryMb ?? 0,
       vcpus: handle.vcpus ?? 0,
       activeSeconds: 0,
@@ -256,11 +264,11 @@ export const railwayWorkloadDriver: WorkloadDriver = {
       windowEndIso: nowIso,
     };
   },
-  destroyWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
+  destroyInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
   ): Promise<void> => {
     const token = requireRailwayToken(credentials);
-    await deleteRailwayService(token, handle.workloadId, credentials.apiUrl);
+    await deleteRailwayService(token, handle.externalId, credentials.apiUrl);
   },
 };

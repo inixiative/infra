@@ -1,11 +1,11 @@
 import type {
-  WorkloadCredentials,
-  WorkloadDriver,
-  WorkloadHandle,
-  WorkloadRuntimeState,
-  WorkloadSpec,
-  WorkloadStatus,
-  WorkloadUsage,
+  InfrastructureResourceCredentials,
+  InfrastructureResourceDriver,
+  InfrastructureResourceHandle,
+  InfrastructureResourceRuntimeState,
+  InfrastructureResourceSpec,
+  InfrastructureResourceStatus,
+  InfrastructureResourceUsage,
 } from '../core/contracts.ts';
 import { assertNoEgressAllowlist, InfraError, ignoreNotFound } from '../core/infraError.ts';
 import { sendFlyRequest } from './flyRequest.ts';
@@ -42,7 +42,7 @@ type FlyMachine = {
 };
 
 const requireFlyAuth = (
-  credentials: WorkloadCredentials,
+  credentials: InfrastructureResourceCredentials,
   appFallback?: string,
 ): { readonly token: string; readonly appName: string } => {
   if (!credentials.token) {
@@ -59,7 +59,7 @@ const requireFlyAuth = (
   return { token: credentials.token, appName };
 };
 
-const mapFlyMachineState = (state: string): WorkloadRuntimeState => {
+const mapFlyMachineState = (state: string): InfrastructureResourceRuntimeState => {
   switch (state) {
     case 'created':
       return 'provisioning';
@@ -146,12 +146,12 @@ const accumulateFlyEventDurations = (
   };
 };
 
-const flyMachineToWorkloadStatus = (
+const flyMachineToInfrastructureResourceStatus = (
   machine: FlyMachine,
-  handle?: WorkloadHandle,
-): WorkloadStatus => ({
+  handle?: InfrastructureResourceHandle,
+): InfrastructureResourceStatus => ({
   provider: 'fly',
-  workloadId: machine.id,
+  externalId: machine.id,
   name: machine.name,
   state: mapFlyMachineState(machine.state),
   providerState: machine.state,
@@ -164,12 +164,12 @@ const flyMachineToWorkloadStatus = (
   labels: machine.config?.metadata,
 });
 
-export const flyWorkloadDriver: WorkloadDriver = {
+export const flyInfrastructureResourceDriver: InfrastructureResourceDriver = {
   provider: 'fly',
-  provisionWorkload: async (
-    credentials: WorkloadCredentials,
-    spec: WorkloadSpec,
-  ): Promise<WorkloadHandle> => {
+  provisionInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    spec: InfrastructureResourceSpec,
+  ): Promise<InfrastructureResourceHandle> => {
     const { token, appName } = requireFlyAuth(credentials, spec.labels?.['fly.app']);
     assertNoEgressAllowlist(spec.egressAllowlist, 'fly');
 
@@ -251,7 +251,7 @@ export const flyWorkloadDriver: WorkloadDriver = {
 
     return {
       provider: 'fly',
-      workloadId: machine.id,
+      externalId: machine.id,
       name: machine.name,
       region: machine.region,
       appName,
@@ -261,13 +261,13 @@ export const flyWorkloadDriver: WorkloadDriver = {
       metadata: machine.instance_id ? { instanceId: machine.instance_id } : undefined,
     };
   },
-  suspendWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  suspendInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const { token, appName } = requireFlyAuth(credentials, handle.appName);
     const encodedApp = encodeURIComponent(appName);
-    const encodedId = encodeURIComponent(handle.workloadId);
+    const encodedId = encodeURIComponent(handle.externalId);
 
     let memoryMb = handle.memoryMb;
     if (memoryMb === undefined) {
@@ -312,13 +312,13 @@ export const flyWorkloadDriver: WorkloadDriver = {
       memoryMb,
     };
   },
-  wakeWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  wakeInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const { token, appName } = requireFlyAuth(credentials, handle.appName);
     const encodedApp = encodeURIComponent(appName);
-    const encodedId = encodeURIComponent(handle.workloadId);
+    const encodedId = encodeURIComponent(handle.externalId);
 
     await sendFlyRequest(
       token,
@@ -340,13 +340,13 @@ export const flyWorkloadDriver: WorkloadDriver = {
 
     return { ...handle, appName };
   },
-  fetchWorkloadStatus: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadStatus> => {
+  fetchInfrastructureResourceStatus: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceStatus> => {
     const { token, appName } = requireFlyAuth(credentials, handle.appName);
     const encodedApp = encodeURIComponent(appName);
-    const encodedId = encodeURIComponent(handle.workloadId);
+    const encodedId = encodeURIComponent(handle.externalId);
 
     const machine = await sendFlyRequest<FlyMachine>(
       token,
@@ -355,9 +355,11 @@ export const flyWorkloadDriver: WorkloadDriver = {
       credentials.apiUrl,
     );
 
-    return flyMachineToWorkloadStatus(machine, handle);
+    return flyMachineToInfrastructureResourceStatus(machine, handle);
   },
-  fetchWorkloads: async (credentials: WorkloadCredentials): Promise<WorkloadStatus[]> => {
+  fetchInfrastructureResources: async (
+    credentials: InfrastructureResourceCredentials,
+  ): Promise<InfrastructureResourceStatus[]> => {
     const { token, appName } = requireFlyAuth(credentials);
     const encodedApp = encodeURIComponent(appName);
 
@@ -368,15 +370,15 @@ export const flyWorkloadDriver: WorkloadDriver = {
       credentials.apiUrl,
     );
 
-    return machines.map((machine) => flyMachineToWorkloadStatus(machine));
+    return machines.map((machine) => flyMachineToInfrastructureResourceStatus(machine));
   },
-  fetchWorkloadUsage: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadUsage> => {
+  fetchInfrastructureResourceUsage: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceUsage> => {
     const { token, appName } = requireFlyAuth(credentials, handle.appName);
     const encodedApp = encodeURIComponent(appName);
-    const encodedId = encodeURIComponent(handle.workloadId);
+    const encodedId = encodeURIComponent(handle.externalId);
 
     const machine = await sendFlyRequest<FlyMachine>(
       token,
@@ -389,7 +391,7 @@ export const flyWorkloadDriver: WorkloadDriver = {
 
     return {
       provider: 'fly',
-      workloadId: machine.id,
+      externalId: machine.id,
       memoryMb: machine.config?.guest?.memory_mb ?? handle.memoryMb ?? 0,
       vcpus: machine.config?.guest?.cpus ?? handle.vcpus ?? 0,
       activeSeconds: durations.activeSeconds,
@@ -400,13 +402,13 @@ export const flyWorkloadDriver: WorkloadDriver = {
       windowEndIso: new Date(durations.windowEndMs).toISOString(),
     };
   },
-  destroyWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
+  destroyInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
   ): Promise<void> => {
     const { token, appName } = requireFlyAuth(credentials, handle.appName);
     const encodedApp = encodeURIComponent(appName);
-    const encodedId = encodeURIComponent(handle.workloadId);
+    const encodedId = encodeURIComponent(handle.externalId);
 
     await sendFlyRequest(
       token,

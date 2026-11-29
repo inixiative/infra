@@ -1,11 +1,11 @@
 import { InfraError } from '../core/infraError.ts';
 import { infraProviderDescriptor } from '../core/providers.ts';
-import { defaultWorkloadLifecyclePolicy } from './lifecyclePolicy.ts';
+import { defaultInfrastructureResourceLifecyclePolicy } from './lifecyclePolicy.ts';
 import type {
+  InfrastructureResourceLifecycleDecision,
+  InfrastructureResourceLifecyclePolicy,
+  InfrastructureResourceLifecycleSnapshot,
   WorkingHoursSchedule,
-  WorkloadLifecycleDecision,
-  WorkloadLifecyclePolicy,
-  WorkloadLifecycleSnapshot,
 } from './lifecycleTypes.ts';
 
 const TRANSITIONAL_POLL_MS = 15_000;
@@ -58,9 +58,9 @@ const validateWorkingHoursSchedule = (schedule: WorkingHoursSchedule): void => {
 };
 
 const validateSnapshotAndPolicy = (
-  snapshot: WorkloadLifecycleSnapshot,
+  snapshot: InfrastructureResourceLifecycleSnapshot,
   nowMs: number,
-  policy: WorkloadLifecyclePolicy,
+  policy: InfrastructureResourceLifecyclePolicy,
 ): void => {
   assertFiniteNumber(nowMs, 'nowMs');
   assertFiniteNumber(snapshot.createdAtMs, 'snapshot.createdAtMs');
@@ -159,13 +159,16 @@ const earliestCheckTime = (...candidates: Array<number | null | undefined>): num
   return earliest;
 };
 
-export const evaluateWorkloadLifecycle = (
-  snapshot: WorkloadLifecycleSnapshot,
+export const evaluateInfrastructureResourceLifecycle = (
+  snapshot: InfrastructureResourceLifecycleSnapshot,
   nowMs: number,
-  policy: WorkloadLifecyclePolicy = defaultWorkloadLifecyclePolicy(snapshot.workloadClass, {
-    warmRetentionMode: snapshot.warmRetentionMode,
-  }),
-): WorkloadLifecycleDecision => {
+  policy: InfrastructureResourceLifecyclePolicy = defaultInfrastructureResourceLifecyclePolicy(
+    snapshot.infrastructureResourceClass,
+    {
+      warmRetentionMode: snapshot.warmRetentionMode,
+    },
+  ),
+): InfrastructureResourceLifecycleDecision => {
   validateSnapshotAndPolicy(snapshot, nowMs, policy);
 
   const descriptor = infraProviderDescriptor(snapshot.provider);
@@ -177,13 +180,17 @@ export const evaluateWorkloadLifecycle = (
     policy.maxLifetimeMs !== null ? snapshot.createdAtMs + policy.maxLifetimeMs : null;
 
   if (snapshot.state === 'destroyed') {
-    return { action: 'none', reason: 'workload_already_destroyed', nextCheckAtMs: null };
+    return {
+      action: 'none',
+      reason: 'infrastructure_resource_already_destroyed',
+      nextCheckAtMs: null,
+    };
   }
 
   if (snapshot.state === 'failed' || snapshot.state === 'orphaned') {
     return {
       action: 'terminate',
-      reason: `reap_${snapshot.state}_workload`,
+      reason: `reap_${snapshot.state}_infrastructure_resource`,
       nextCheckAtMs: null,
     };
   }
@@ -196,7 +203,7 @@ export const evaluateWorkloadLifecycle = (
   ) {
     return {
       action: 'none',
-      reason: `workload_${snapshot.state}`,
+      reason: `infrastructure_resource_${snapshot.state}`,
       nextCheckAtMs: nowMs + TRANSITIONAL_POLL_MS,
     };
   }
@@ -383,7 +390,7 @@ export const evaluateWorkloadLifecycle = (
   if (snapshot.pinnedWarm || policy.idleAction === 'keep_warm') {
     return {
       action: 'none',
-      reason: 'workload_pinned_warm',
+      reason: 'infrastructure_resource_pinned_warm',
       nextCheckAtMs: lifetimeDeadlineMs,
     };
   }

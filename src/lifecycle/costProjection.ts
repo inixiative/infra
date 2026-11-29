@@ -1,4 +1,4 @@
-import type { WorkloadCpuKind } from '../core/contracts.ts';
+import type { InfrastructureResourceCpuKind } from '../core/contracts.ts';
 import { InfraError } from '../core/infraError.ts';
 import type { InfraProviderId } from '../core/providers.ts';
 import { renderPlanForMemoryMb } from '../render/renderPlans.ts';
@@ -17,7 +17,7 @@ export type HostingCostProjectionInput = {
   readonly markupMultiplier?: number;
   readonly averageMemoryUtilization?: number;
   readonly averageCpuUtilization?: number;
-  readonly cpuKind?: WorkloadCpuKind;
+  readonly cpuKind?: InfrastructureResourceCpuKind;
 };
 
 export type HostingCostProjection = {

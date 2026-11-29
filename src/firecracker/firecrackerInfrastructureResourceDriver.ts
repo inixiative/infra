@@ -1,11 +1,11 @@
 import type {
-  WorkloadCredentials,
-  WorkloadDriver,
-  WorkloadHandle,
-  WorkloadRuntimeState,
-  WorkloadSpec,
-  WorkloadStatus,
-  WorkloadUsage,
+  InfrastructureResourceCredentials,
+  InfrastructureResourceDriver,
+  InfrastructureResourceHandle,
+  InfrastructureResourceRuntimeState,
+  InfrastructureResourceSpec,
+  InfrastructureResourceStatus,
+  InfrastructureResourceUsage,
 } from '../core/contracts.ts';
 import { assertNoEgressAllowlist, InfraError, ignoreNotFound } from '../core/infraError.ts';
 import { type FirecrackerTransport, sendFirecrackerRequest } from './firecrackerRequest.ts';
@@ -21,7 +21,9 @@ type FirecrackerInstanceInfo = {
   readonly app_name?: string;
 };
 
-const transportFromCredentials = (credentials: WorkloadCredentials): FirecrackerTransport => ({
+const transportFromCredentials = (
+  credentials: InfrastructureResourceCredentials,
+): FirecrackerTransport => ({
   apiUrl: credentials.apiUrl,
   unixSocketPath: credentials.unixSocketPath,
   token: credentials.token,
@@ -53,7 +55,7 @@ const parseRootfsGb = (raw: string | undefined): number => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 };
 
-const mapFirecrackerState = (state: string): WorkloadRuntimeState => {
+const mapFirecrackerState = (state: string): InfrastructureResourceRuntimeState => {
   switch (state) {
     case 'Running':
       return 'running';
@@ -66,15 +68,15 @@ const mapFirecrackerState = (state: string): WorkloadRuntimeState => {
   }
 };
 
-export const firecrackerWorkloadDriver: WorkloadDriver = {
+export const firecrackerInfrastructureResourceDriver: InfrastructureResourceDriver = {
   provider: 'firecracker',
-  provisionWorkload: async (
-    credentials: WorkloadCredentials,
-    spec: WorkloadSpec,
-  ): Promise<WorkloadHandle> => {
+  provisionInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    spec: InfrastructureResourceSpec,
+  ): Promise<InfrastructureResourceHandle> => {
     const transport = transportFromCredentials(credentials);
     assertNoEgressAllowlist(spec.egressAllowlist, 'firecracker');
-    assertSafeFirecrackerId(spec.name, 'workload name');
+    assertSafeFirecrackerId(spec.name, 'infrastructure resource name');
 
     if (spec.volume) {
       if (spec.volume.name === 'rootfs') {
@@ -156,11 +158,11 @@ export const firecrackerWorkloadDriver: WorkloadDriver = {
     });
 
     const info = await sendFirecrackerRequest<FirecrackerInstanceInfo>(transport, '/');
-    const workloadId = assertSafeFirecrackerId(info.id || spec.name, 'workloadId');
+    const externalId = assertSafeFirecrackerId(info.id || spec.name, 'externalId');
 
     return {
       provider: 'firecracker',
-      workloadId,
+      externalId,
       name: spec.name,
       region: spec.region,
       memoryMb: spec.memoryMb,
@@ -173,16 +175,16 @@ export const firecrackerWorkloadDriver: WorkloadDriver = {
       },
     };
   },
-  suspendWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  suspendInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const transport = transportFromCredentials(credentials);
-    const safeWorkloadId = assertSafeFirecrackerId(handle.workloadId, 'workloadId');
+    const safeExternalId = assertSafeFirecrackerId(handle.externalId, 'externalId');
     const snapshotPath =
-      handle.snapshotPath ?? `/var/lib/firecracker/snapshots/${safeWorkloadId}.snap`;
+      handle.snapshotPath ?? `/var/lib/firecracker/snapshots/${safeExternalId}.snap`;
     const memFilePath =
-      handle.memFilePath ?? `/var/lib/firecracker/snapshots/${safeWorkloadId}.mem`;
+      handle.memFilePath ?? `/var/lib/firecracker/snapshots/${safeExternalId}.mem`;
 
     await sendFirecrackerRequest(transport, '/vm', {
       method: 'PATCH',
@@ -204,10 +206,10 @@ export const firecrackerWorkloadDriver: WorkloadDriver = {
       memFilePath,
     };
   },
-  wakeWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  wakeInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const transport = transportFromCredentials(credentials);
     const info = await sendFirecrackerRequest<FirecrackerInstanceInfo>(transport, '/');
 
@@ -239,16 +241,16 @@ export const firecrackerWorkloadDriver: WorkloadDriver = {
 
     return handle;
   },
-  fetchWorkloadStatus: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadStatus> => {
+  fetchInfrastructureResourceStatus: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceStatus> => {
     const transport = transportFromCredentials(credentials);
     const info = await sendFirecrackerRequest<FirecrackerInstanceInfo>(transport, '/');
 
     return {
       provider: 'firecracker',
-      workloadId: info.id || handle.workloadId,
+      externalId: info.id || handle.externalId,
       state: mapFirecrackerState(info.state),
       providerState: info.state,
       region: handle.region,
@@ -257,15 +259,18 @@ export const firecrackerWorkloadDriver: WorkloadDriver = {
       updatedAt: new Date().toISOString(),
     };
   },
-  fetchWorkloadUsage: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadUsage> => {
-    const status = await firecrackerWorkloadDriver.fetchWorkloadStatus(credentials, handle);
+  fetchInfrastructureResourceUsage: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceUsage> => {
+    const status = await firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+      credentials,
+      handle,
+    );
     const nowIso = new Date().toISOString();
     return {
       provider: 'firecracker',
-      workloadId: status.workloadId,
+      externalId: status.externalId,
       memoryMb: handle.memoryMb ?? 0,
       vcpus: handle.vcpus ?? 0,
       activeSeconds: 0,
@@ -276,9 +281,9 @@ export const firecrackerWorkloadDriver: WorkloadDriver = {
       windowEndIso: nowIso,
     };
   },
-  destroyWorkload: async (
-    credentials: WorkloadCredentials,
-    _handle: WorkloadHandle,
+  destroyInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    _handle: InfrastructureResourceHandle,
   ): Promise<void> => {
     const transport = transportFromCredentials(credentials);
     const info = await sendFirecrackerRequest<FirecrackerInstanceInfo>(transport, '/').catch(

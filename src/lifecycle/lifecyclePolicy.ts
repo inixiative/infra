@@ -1,27 +1,27 @@
 import type {
+  InfrastructureResourceClass,
+  InfrastructureResourceLifecyclePolicy,
   WarmRetentionMode,
   WorkingHoursSchedule,
-  WorkloadClass,
-  WorkloadLifecyclePolicy,
 } from './lifecycleTypes.ts';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-export type WorkloadLifecyclePolicyOptions = {
+export type InfrastructureResourceLifecyclePolicyOptions = {
   readonly warmRetentionMode?: WarmRetentionMode;
   readonly workingHoursPrewarm?: WorkingHoursSchedule;
 };
 
-export const defaultWorkloadLifecyclePolicy = (
-  workloadClass: WorkloadClass,
-  options: WorkloadLifecyclePolicyOptions = {},
-): WorkloadLifecyclePolicy => {
-  switch (workloadClass) {
+export const defaultInfrastructureResourceLifecyclePolicy = (
+  infrastructureResourceClass: InfrastructureResourceClass,
+  options: InfrastructureResourceLifecyclePolicyOptions = {},
+): InfrastructureResourceLifecyclePolicy => {
+  switch (infrastructureResourceClass) {
     case 'warm-interactive':
       return {
-        workloadClass,
+        infrastructureResourceClass,
         idleSuspendMs: 8 * MINUTE_MS,
         idleStopMs: 3 * HOUR_MS,
         drainGraceMs: 60_000,
@@ -36,7 +36,7 @@ export const defaultWorkloadLifecyclePolicy = (
       };
     case 'warm-pool':
       return {
-        workloadClass,
+        infrastructureResourceClass,
         idleSuspendMs: options.warmRetentionMode === 'extended' ? 60 * MINUTE_MS : 5 * MINUTE_MS,
         idleStopMs: 3 * HOUR_MS,
         drainGraceMs: 60_000,
@@ -51,7 +51,7 @@ export const defaultWorkloadLifecyclePolicy = (
       };
     case 'batch-worker':
       return {
-        workloadClass,
+        infrastructureResourceClass,
         idleSuspendMs: 5 * MINUTE_MS,
         idleStopMs: 5 * MINUTE_MS,
         drainGraceMs: 120_000,
@@ -65,7 +65,7 @@ export const defaultWorkloadLifecyclePolicy = (
       };
     case 'ephemeral-session':
       return {
-        workloadClass,
+        infrastructureResourceClass,
         idleSuspendMs: 15 * MINUTE_MS,
         idleStopMs: 15 * MINUTE_MS,
         drainGraceMs: 60_000,
@@ -79,7 +79,7 @@ export const defaultWorkloadLifecyclePolicy = (
       };
     case 'always-on':
       return {
-        workloadClass,
+        infrastructureResourceClass,
         idleSuspendMs: null,
         idleStopMs: null,
         drainGraceMs: 60_000,

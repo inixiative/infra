@@ -118,10 +118,10 @@ describe('verbs and vocabulary', () => {
     expect(hits).toEqual([]);
   });
 
-  test('provider registry matches implemented workload and archive drivers', () => {
+  test('provider registry matches implemented infrastructure resource and archive drivers', () => {
     for (const provider of rootApi.IMPLEMENTED_INFRA_PROVIDERS) {
       expect(rootApi.INFRA_PROVIDERS[provider].implemented).toBe(true);
-      expect(rootApi.workloadDriverForProvider(provider).provider).toBe(provider);
+      expect(rootApi.infrastructureResourceDriverForProvider(provider).provider).toBe(provider);
     }
     for (const provider of rootApi.PLANNED_INFRA_PROVIDERS) {
       expect(rootApi.INFRA_PROVIDERS[provider].implemented).toBe(false);

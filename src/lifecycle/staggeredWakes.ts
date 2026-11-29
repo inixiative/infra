@@ -3,7 +3,7 @@ import { InfraError } from '../core/infraError.ts';
 const DEFAULT_CONCURRENCY_RETRY_FLOOR_MS = 1_000;
 
 export type StaggeredWakeRequest = {
-  readonly workloadId: string;
+  readonly infrastructureResourceId: string;
   readonly priority?: number;
   readonly requestedAtMs: number;
 };
@@ -33,14 +33,21 @@ const compareWakeRequests = (left: StaggeredWakeRequest, right: StaggeredWakeReq
   if (priorityDiff !== 0) return priorityDiff;
   const requestedDiff = left.requestedAtMs - right.requestedAtMs;
   if (requestedDiff !== 0) return requestedDiff;
-  return left.workloadId < right.workloadId ? -1 : left.workloadId > right.workloadId ? 1 : 0;
+  return left.infrastructureResourceId < right.infrastructureResourceId
+    ? -1
+    : left.infrastructureResourceId > right.infrastructureResourceId
+      ? 1
+      : 0;
 };
 
 const deduplicateRequests = (requests: readonly StaggeredWakeRequest[]): StaggeredWakeRequest[] => {
-  const byWorkloadId = new Map<string, StaggeredWakeRequest>();
+  const byInfrastructureResourceId = new Map<string, StaggeredWakeRequest>();
   for (const request of requests) {
-    if (!request.workloadId) {
-      throw new InfraError('invalid_request', 'StaggeredWakeRequest.workloadId must be non-empty');
+    if (!request.infrastructureResourceId) {
+      throw new InfraError(
+        'invalid_request',
+        'StaggeredWakeRequest.infrastructureResourceId must be non-empty',
+      );
     }
     if (!Number.isFinite(request.requestedAtMs)) {
       throw new InfraError(
@@ -52,12 +59,12 @@ const deduplicateRequests = (requests: readonly StaggeredWakeRequest[]): Stagger
       throw new InfraError('invalid_request', `priority must be finite (got ${request.priority})`);
     }
 
-    const existing = byWorkloadId.get(request.workloadId);
+    const existing = byInfrastructureResourceId.get(request.infrastructureResourceId);
     if (!existing || compareWakeRequests(request, existing) < 0) {
-      byWorkloadId.set(request.workloadId, request);
+      byInfrastructureResourceId.set(request.infrastructureResourceId, request);
     }
   }
-  return [...byWorkloadId.values()];
+  return [...byInfrastructureResourceId.values()];
 };
 
 export const planStaggeredWakes = (

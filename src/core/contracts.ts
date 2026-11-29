@@ -5,9 +5,9 @@ export const ARCHIVE_IMAGE = 'ghcr.io/inixiative/archive';
 export const ARCHIVE_PORT = 4700;
 export const ARCHIVE_DATABASE = 'archive';
 
-export type WorkloadCpuKind = 'shared' | 'performance';
+export type InfrastructureResourceCpuKind = 'shared' | 'performance';
 
-export type WorkloadVolumeSpec = {
+export type InfrastructureResourceVolumeSpec = {
   readonly name: string;
   readonly mountPath: string;
   readonly sizeGb?: number;
@@ -15,19 +15,19 @@ export type WorkloadVolumeSpec = {
   readonly hostPath?: string;
 };
 
-export type WorkloadPortSpec = {
+export type InfrastructureResourcePortSpec = {
   readonly internalPort: number;
   readonly protocol?: 'tcp' | 'udp';
   readonly publicHttps?: boolean;
 };
 
-export type WorkloadNetworkInterfaceSpec = {
+export type InfrastructureResourceNetworkInterfaceSpec = {
   readonly ifaceId: string;
   readonly hostDevName: string;
   readonly guestMac?: string;
 };
 
-export type WorkloadCredentials = {
+export type InfrastructureResourceCredentials = {
   readonly token?: string;
   readonly apiUrl?: string;
   readonly unixSocketPath?: string;
@@ -37,18 +37,18 @@ export type WorkloadCredentials = {
   readonly environmentId?: string;
 };
 
-export type WorkloadSpec = {
+export type InfrastructureResourceSpec = {
   readonly name: string;
   readonly image: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly memoryMb: number;
-  readonly cpuKind?: WorkloadCpuKind;
+  readonly cpuKind?: InfrastructureResourceCpuKind;
   readonly vcpus: number;
   readonly region?: string;
-  readonly volume?: WorkloadVolumeSpec;
+  readonly volume?: InfrastructureResourceVolumeSpec;
   readonly egressAllowlist?: readonly string[];
   readonly labels?: Readonly<Record<string, string>>;
-  readonly port?: WorkloadPortSpec;
+  readonly port?: InfrastructureResourcePortSpec;
   readonly healthcheckPath?: string;
   readonly autoDestroy?: boolean;
   readonly kernelImagePath?: string;
@@ -56,12 +56,12 @@ export type WorkloadSpec = {
   readonly snapshotPath?: string;
   readonly memFilePath?: string;
   readonly trackDirtyPages?: boolean;
-  readonly networkInterface?: WorkloadNetworkInterfaceSpec;
+  readonly networkInterface?: InfrastructureResourceNetworkInterfaceSpec;
 };
 
-export type WorkloadHandle = {
+export type InfrastructureResourceHandle = {
   readonly provider: ImplementedInfraProvider;
-  readonly workloadId: string;
+  readonly externalId: string;
   readonly name?: string;
   readonly region?: string;
   readonly url?: string;
@@ -75,7 +75,7 @@ export type WorkloadHandle = {
   readonly metadata?: Readonly<Record<string, string>>;
 };
 
-export type WorkloadRuntimeState =
+export type InfrastructureResourceRuntimeState =
   | 'provisioning'
   | 'starting'
   | 'running'
@@ -88,11 +88,11 @@ export type WorkloadRuntimeState =
   | 'failed'
   | 'unknown';
 
-export type WorkloadStatus = {
+export type InfrastructureResourceStatus = {
   readonly provider: ImplementedInfraProvider;
-  readonly workloadId: string;
+  readonly externalId: string;
   readonly name?: string;
-  readonly state: WorkloadRuntimeState;
+  readonly state: InfrastructureResourceRuntimeState;
   readonly providerState: string;
   readonly region?: string;
   readonly url?: string;
@@ -103,9 +103,9 @@ export type WorkloadStatus = {
   readonly labels?: Readonly<Record<string, string>>;
 };
 
-export type WorkloadUsage = {
+export type InfrastructureResourceUsage = {
   readonly provider: ImplementedInfraProvider;
-  readonly workloadId: string;
+  readonly externalId: string;
   readonly memoryMb: number;
   readonly vcpus: number;
   readonly activeSeconds: number;
@@ -116,32 +116,34 @@ export type WorkloadUsage = {
   readonly windowEndIso: string;
 };
 
-export type WorkloadDriver = {
+export type InfrastructureResourceDriver = {
   readonly provider: ImplementedInfraProvider;
-  readonly provisionWorkload: (
-    credentials: WorkloadCredentials,
-    spec: WorkloadSpec,
-  ) => Promise<WorkloadHandle>;
-  readonly suspendWorkload: (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ) => Promise<WorkloadHandle>;
-  readonly wakeWorkload: (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ) => Promise<WorkloadHandle>;
-  readonly fetchWorkloadStatus: (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ) => Promise<WorkloadStatus>;
-  readonly fetchWorkloads?: (credentials: WorkloadCredentials) => Promise<WorkloadStatus[]>;
-  readonly fetchWorkloadUsage: (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ) => Promise<WorkloadUsage>;
-  readonly destroyWorkload: (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
+  readonly provisionInfrastructureResource: (
+    credentials: InfrastructureResourceCredentials,
+    spec: InfrastructureResourceSpec,
+  ) => Promise<InfrastructureResourceHandle>;
+  readonly suspendInfrastructureResource: (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ) => Promise<InfrastructureResourceHandle>;
+  readonly wakeInfrastructureResource: (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ) => Promise<InfrastructureResourceHandle>;
+  readonly fetchInfrastructureResourceStatus: (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ) => Promise<InfrastructureResourceStatus>;
+  readonly fetchInfrastructureResources?: (
+    credentials: InfrastructureResourceCredentials,
+  ) => Promise<InfrastructureResourceStatus[]>;
+  readonly fetchInfrastructureResourceUsage: (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ) => Promise<InfrastructureResourceUsage>;
+  readonly destroyInfrastructureResource: (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
   ) => Promise<void>;
 };
 

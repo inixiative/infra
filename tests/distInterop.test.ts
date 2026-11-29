@@ -3,7 +3,11 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { InfraErrorCode, WorkloadDriver, WorkloadSpec } from '../src/index.ts';
+import type {
+  InfraErrorCode,
+  InfrastructureResourceDriver,
+  InfrastructureResourceSpec,
+} from '../src/index.ts';
 import type { planStaggeredWakes as PlanStaggeredWakes } from '../src/lifecycle/index.ts';
 
 const ROOT = join(import.meta.dir, '..');
@@ -16,10 +20,10 @@ type RootModule = {
 };
 
 type DriverSubpathModule = {
-  readonly railwayWorkloadDriver?: WorkloadDriver;
-  readonly renderWorkloadDriver?: WorkloadDriver;
-  readonly flyWorkloadDriver?: WorkloadDriver;
-  readonly firecrackerWorkloadDriver?: WorkloadDriver;
+  readonly railwayInfrastructureResourceDriver?: InfrastructureResourceDriver;
+  readonly renderInfrastructureResourceDriver?: InfrastructureResourceDriver;
+  readonly flyInfrastructureResourceDriver?: InfrastructureResourceDriver;
+  readonly firecrackerInfrastructureResourceDriver?: InfrastructureResourceDriver;
 };
 
 type LifecycleSubpathModule = {
@@ -49,7 +53,10 @@ const catchThrown = (fn: () => unknown): unknown => {
   throw new Error('Expected function to throw');
 };
 
-const requireDriver = (driver: WorkloadDriver | undefined, name: string): WorkloadDriver => {
+const requireDriver = (
+  driver: InfrastructureResourceDriver | undefined,
+  name: string,
+): InfrastructureResourceDriver => {
   if (!driver) throw new Error(`Missing expected export: ${name}`);
   return driver;
 };
@@ -66,7 +73,7 @@ const collectSubpathErrors = async (
   const firecracker = await load<DriverSubpathModule>(`firecracker/index.${ext}`);
   const lifecycle = await load<LifecycleSubpathModule>(`lifecycle/index.${ext}`);
 
-  const spec: WorkloadSpec = {
+  const spec: InfrastructureResourceSpec = {
     name: 'interop-test',
     image: 'alpine:latest',
     memoryMb: 512,
@@ -78,27 +85,30 @@ const collectSubpathErrors = async (
       subpath: `railway/index.${ext}`,
       code: 'authentication_failed',
       error: await catchRejected(() =>
-        requireDriver(railway.railwayWorkloadDriver, 'railwayWorkloadDriver').provisionWorkload(
-          {},
-          spec,
-        ),
+        requireDriver(
+          railway.railwayInfrastructureResourceDriver,
+          'railwayInfrastructureResourceDriver',
+        ).provisionInfrastructureResource({}, spec),
       ),
     },
     {
       subpath: `render/index.${ext}`,
       code: 'authentication_failed',
       error: await catchRejected(() =>
-        requireDriver(render.renderWorkloadDriver, 'renderWorkloadDriver').provisionWorkload(
-          {},
-          spec,
-        ),
+        requireDriver(
+          render.renderInfrastructureResourceDriver,
+          'renderInfrastructureResourceDriver',
+        ).provisionInfrastructureResource({}, spec),
       ),
     },
     {
       subpath: `fly/index.${ext}`,
       code: 'authentication_failed',
       error: await catchRejected(() =>
-        requireDriver(fly.flyWorkloadDriver, 'flyWorkloadDriver').provisionWorkload({}, spec),
+        requireDriver(
+          fly.flyInfrastructureResourceDriver,
+          'flyInfrastructureResourceDriver',
+        ).provisionInfrastructureResource({}, spec),
       ),
     },
     {
@@ -106,16 +116,16 @@ const collectSubpathErrors = async (
       code: 'invalid_request',
       error: await catchRejected(() =>
         requireDriver(
-          firecracker.firecrackerWorkloadDriver,
-          'firecrackerWorkloadDriver',
-        ).provisionWorkload({}, { ...spec, name: '../traversal' }),
+          firecracker.firecrackerInfrastructureResourceDriver,
+          'firecrackerInfrastructureResourceDriver',
+        ).provisionInfrastructureResource({}, { ...spec, name: '../traversal' }),
       ),
     },
     {
       subpath: `lifecycle/index.${ext}`,
       code: 'invalid_request',
       error: catchThrown(() =>
-        lifecycle.planStaggeredWakes([{ workloadId: '', requestedAtMs: 0 }], 0, {
+        lifecycle.planStaggeredWakes([{ infrastructureResourceId: '', requestedAtMs: 0 }], 0, {
           maxConcurrentWakes: 1,
           minSpacingMs: 0,
         }),

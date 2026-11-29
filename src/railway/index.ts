@@ -3,6 +3,7 @@ export {
   RAILWAY_DATABASE_SERVICE,
   railwayArchiveDriver,
 } from './railwayArchiveDriver.ts';
+export { railwayInfrastructureResourceDriver } from './railwayInfrastructureResourceDriver.ts';
 export { RAILWAY_API_URL, sendRailwayGraphql } from './railwayRequest.ts';
 export {
   connectRailwayServiceToGitHub,
@@ -39,4 +40,3 @@ export {
   updateRailwayServiceInstance,
   upsertRailwayServiceVariables,
 } from './railwayResources.ts';
-export { railwayWorkloadDriver } from './railwayWorkloadDriver.ts';

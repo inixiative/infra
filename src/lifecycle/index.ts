@@ -4,23 +4,23 @@ export {
   type HostingCostProjectionInput,
   projectHostingMonthlyCost,
 } from './costProjection.ts';
-export { evaluateWorkloadLifecycle } from './evaluateWorkloadLifecycle.ts';
+export { evaluateInfrastructureResourceLifecycle } from './evaluateInfrastructureResourceLifecycle.ts';
 export {
-  defaultWorkloadLifecyclePolicy,
-  type WorkloadLifecyclePolicyOptions,
+  defaultInfrastructureResourceLifecyclePolicy,
+  type InfrastructureResourceLifecyclePolicyOptions,
 } from './lifecyclePolicy.ts';
 export {
+  INFRASTRUCTURE_RESOURCE_CLASSES,
+  INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES,
+  type InfrastructureResourceClass,
+  type InfrastructureResourceIdleAction,
+  type InfrastructureResourceLifecycleAction,
+  type InfrastructureResourceLifecycleDecision,
+  type InfrastructureResourceLifecyclePolicy,
+  type InfrastructureResourceLifecycleSnapshot,
+  type InfrastructureResourceLifecycleState,
   type WarmRetentionMode,
-  WORKLOAD_CLASSES,
-  WORKLOAD_LIFECYCLE_STATES,
   type WorkingHoursSchedule,
-  type WorkloadClass,
-  type WorkloadIdleAction,
-  type WorkloadLifecycleAction,
-  type WorkloadLifecycleDecision,
-  type WorkloadLifecyclePolicy,
-  type WorkloadLifecycleSnapshot,
-  type WorkloadLifecycleState,
 } from './lifecycleTypes.ts';
 export {
   type DeferredWake,

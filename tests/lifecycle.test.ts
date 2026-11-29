@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  defaultWorkloadLifecyclePolicy,
-  evaluateWorkloadLifecycle,
+  defaultInfrastructureResourceLifecyclePolicy,
+  evaluateInfrastructureResourceLifecycle,
+  type InfrastructureResourceLifecycleSnapshot,
   planStaggeredWakes,
   projectHostingMonthlyCost,
-  type WorkloadLifecycleSnapshot,
 } from '../src/index.ts';
 
 const MINUTE = 60_000;
@@ -13,10 +13,9 @@ const DAY = 24 * HOUR;
 const BASE_TIME = Date.UTC(2026, 10, 23, 14, 0, 0); // Monday 14:00 UTC
 
 const baseSnapshot = (
-  overrides: Partial<WorkloadLifecycleSnapshot> = {},
-): WorkloadLifecycleSnapshot => ({
-  workloadId: 'wk-1',
-  workloadClass: 'warm-interactive',
+  overrides: Partial<InfrastructureResourceLifecycleSnapshot> = {},
+): InfrastructureResourceLifecycleSnapshot => ({
+  infrastructureResourceClass: 'warm-interactive',
   provider: 'fly',
   state: 'warm',
   createdAtMs: BASE_TIME - 30 * MINUTE,
@@ -30,33 +29,33 @@ const baseSnapshot = (
   ...overrides,
 });
 
-describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
+describe('defaultInfrastructureResourceLifecyclePolicy and evaluateInfrastructureResourceLifecycle', () => {
   it('drains and suspends warm-interactive after 8 min on Fly, vs 3h stop on Railway', () => {
-    const policy = defaultWorkloadLifecyclePolicy('warm-interactive');
+    const policy = defaultInfrastructureResourceLifecyclePolicy('warm-interactive');
     expect(policy.idleSuspendMs).toBe(8 * MINUTE);
     expect(policy.idleStopMs).toBe(3 * HOUR);
     expect(policy.maxLifetimeMs).toBe(24 * HOUR);
 
-    const beforeIdle = evaluateWorkloadLifecycle(
+    const beforeIdle = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ lastActivityAtMs: BASE_TIME - 7 * MINUTE }),
       BASE_TIME,
     );
     expect(beforeIdle.action).toBe('none');
     expect(beforeIdle.nextCheckAtMs).toBe(BASE_TIME + 1 * MINUTE);
 
-    const atIdle = evaluateWorkloadLifecycle(
+    const atIdle = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ lastActivityAtMs: BASE_TIME - 8 * MINUTE }),
       BASE_TIME,
     );
     expect(atIdle.action).toBe('drain');
 
-    const railwayAt2h = evaluateWorkloadLifecycle(
+    const railwayAt2h = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ provider: 'railway', lastActivityAtMs: BASE_TIME - 2 * HOUR }),
       BASE_TIME,
     );
     expect(railwayAt2h.action).toBe('none');
 
-    const railwayAt3h = evaluateWorkloadLifecycle(
+    const railwayAt3h = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ provider: 'railway', lastActivityAtMs: BASE_TIME - 3 * HOUR }),
       BASE_TIME,
     );
@@ -65,19 +64,22 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
 
   it('separates rssMemoryMb recycle checks from provisionedMemoryMb suspend-cap checks', () => {
     // High RSS >= 1536 MB with no active work -> soft recycle
-    const soft = evaluateWorkloadLifecycle(baseSnapshot({ rssMemoryMb: 1600 }), BASE_TIME);
+    const soft = evaluateInfrastructureResourceLifecycle(
+      baseSnapshot({ rssMemoryMb: 1600 }),
+      BASE_TIME,
+    );
     expect(soft.action).toBe('recycle');
     expect(soft.reason).toBe('rss_exceeds_soft_recycle_threshold');
 
     // High RSS >= 1536 MB with active turn -> wait
-    const softBusy = evaluateWorkloadLifecycle(
+    const softBusy = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ rssMemoryMb: 1600, inFlightTurns: 1 }),
       BASE_TIME,
     );
     expect(softBusy.action).toBe('none');
 
     // RSS > 2048 MB hard cap -> immediate recycle even if busy
-    const hard = evaluateWorkloadLifecycle(
+    const hard = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ rssMemoryMb: 2100, inFlightTurns: 1 }),
       BASE_TIME,
     );
@@ -85,9 +87,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     expect(hard.reason).toBe('rss_exceeds_hard_cap');
 
     // Provisioned 4096 MB ephemeral-session on Fly stays running (RSS low), then terminates on drain
-    const largeSession = evaluateWorkloadLifecycle(
+    const largeSession = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'ephemeral-session',
+        infrastructureResourceClass: 'ephemeral-session',
         provisionedMemoryMb: 4096,
         rssMemoryMb: 900,
       }),
@@ -95,9 +97,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     );
     expect(largeSession.action).toBe('none');
 
-    const largeSessionDrained = evaluateWorkloadLifecycle(
+    const largeSessionDrained = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'ephemeral-session',
+        infrastructureResourceClass: 'ephemeral-session',
         state: 'draining',
         stateEnteredAtMs: BASE_TIME - 90_000,
         provisionedMemoryMb: 4096,
@@ -111,9 +113,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
   });
 
   it('supports warm-pool short (5m) vs extended (60m) retention modes', () => {
-    const shortDecision = evaluateWorkloadLifecycle(
+    const shortDecision = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'warm-pool',
+        infrastructureResourceClass: 'warm-pool',
         warmRetentionMode: 'short',
         lastActivityAtMs: BASE_TIME - 6 * MINUTE,
       }),
@@ -121,9 +123,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     );
     expect(shortDecision.action).toBe('drain');
 
-    const extendedDecision = evaluateWorkloadLifecycle(
+    const extendedDecision = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'warm-pool',
+        infrastructureResourceClass: 'warm-pool',
         warmRetentionMode: 'extended',
         lastActivityAtMs: BASE_TIME - 15 * MINUTE,
       }),
@@ -134,9 +136,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
 
   it('never kills active work during an idle drain, only after maxLifetime + drainGrace, and respects pendingApprovals', () => {
     // Idle-triggered drain with active work STILL blocks past drainGraceMs (H2)
-    const activeIdleDrain = evaluateWorkloadLifecycle(
+    const activeIdleDrain = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'batch-worker',
+        infrastructureResourceClass: 'batch-worker',
         state: 'draining',
         createdAtMs: BASE_TIME - 30 * MINUTE,
         stateEnteredAtMs: BASE_TIME - 10 * MINUTE,
@@ -148,9 +150,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     expect(activeIdleDrain.reason).toBe('active_work_blocks_idle_drain');
 
     // Max-lifetime drain waits during drainGraceMs, then forces terminate
-    const maxLifeDraining = evaluateWorkloadLifecycle(
+    const maxLifeDraining = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'batch-worker',
+        infrastructureResourceClass: 'batch-worker',
         state: 'draining',
         createdAtMs: BASE_TIME - 4 * HOUR,
         stateEnteredAtMs: BASE_TIME - 90_000,
@@ -160,9 +162,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     );
     expect(maxLifeDraining.action).toBe('none');
 
-    const maxLifeExpired = evaluateWorkloadLifecycle(
+    const maxLifeExpired = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'batch-worker',
+        infrastructureResourceClass: 'batch-worker',
         state: 'draining',
         createdAtMs: BASE_TIME - 4 * HOUR,
         stateEnteredAtMs: BASE_TIME - 120_000,
@@ -174,9 +176,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     expect(maxLifeExpired.reason).toBe('max_lifetime_exceeded_with_active_work');
 
     // pendingApprovals extends ephemeral-session idle tolerance to 30m (H2)
-    const waitingApproval = evaluateWorkloadLifecycle(
+    const waitingApproval = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'ephemeral-session',
+        infrastructureResourceClass: 'ephemeral-session',
         lastActivityAtMs: BASE_TIME - 20 * MINUTE,
         pendingApprovals: 1,
       }),
@@ -186,9 +188,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     expect(waitingApproval.reason).toBe('waiting_for_pending_approval');
 
     // Pending approvals surfaced during drain are also respected inside pendingApprovalGraceMs
-    const drainingWithApproval = evaluateWorkloadLifecycle(
+    const drainingWithApproval = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'ephemeral-session',
+        infrastructureResourceClass: 'ephemeral-session',
         state: 'draining',
         stateEnteredAtMs: BASE_TIME - 90_000,
         lastActivityAtMs: BASE_TIME - 20 * MINUTE,
@@ -200,9 +202,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     expect(drainingWithApproval.action).toBe('none');
     expect(drainingWithApproval.reason).toBe('waiting_for_pending_approval');
 
-    const expiredApproval = evaluateWorkloadLifecycle(
+    const expiredApproval = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'ephemeral-session',
+        infrastructureResourceClass: 'ephemeral-session',
         lastActivityAtMs: BASE_TIME - 31 * MINUTE,
         pendingApprovals: 1,
       }),
@@ -211,9 +213,9 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     expect(expiredApproval.action).toBe('drain');
 
     // Archive flush gate still blocks ephemeral-session suspend until flushed
-    const unflushed = evaluateWorkloadLifecycle(
+    const unflushed = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({
-        workloadClass: 'ephemeral-session',
+        infrastructureResourceClass: 'ephemeral-session',
         state: 'draining',
         stateEnteredAtMs: BASE_TIME - 90_000,
         archiveFlushed: false,
@@ -225,7 +227,7 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
   });
 
   it('prevents working-hours prewarm oscillation, supports overnight windows, and schedules next prewarm check (H1/L3)', () => {
-    const dayPolicy = defaultWorkloadLifecyclePolicy('warm-interactive', {
+    const dayPolicy = defaultInfrastructureResourceLifecyclePolicy('warm-interactive', {
       workingHoursPrewarm: {
         timezoneOffsetMinutes: 0,
         startHour: 9,
@@ -238,7 +240,7 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     // Monday 08:52 UTC (in 10m lead) -> suspended prewarms, warm stays warm (no thrash!)
     const mondayLead = Date.UTC(2026, 10, 23, 8, 52, 0);
     expect(
-      evaluateWorkloadLifecycle(
+      evaluateInfrastructureResourceLifecycle(
         baseSnapshot({ state: 'suspended', stateEnteredAtMs: mondayLead - HOUR }),
         mondayLead,
         dayPolicy,
@@ -246,7 +248,7 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     ).toBe('prewarm');
 
     expect(
-      evaluateWorkloadLifecycle(
+      evaluateInfrastructureResourceLifecycle(
         baseSnapshot({
           state: 'warm',
           createdAtMs: mondayLead - 2 * HOUR,
@@ -262,7 +264,7 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
 
     // Monday 08:48 UTC (2 min before prewarm start) -> nextCheckAtMs targets exact prewarmStartMs (08:50)
     const beforeLead = Date.UTC(2026, 10, 23, 8, 48, 0);
-    const suspendedCheck = evaluateWorkloadLifecycle(
+    const suspendedCheck = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ state: 'suspended', stateEnteredAtMs: beforeLead - HOUR }),
       beforeLead,
       dayPolicy,
@@ -271,7 +273,7 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     expect(suspendedCheck.nextCheckAtMs).toBe(Date.UTC(2026, 10, 23, 8, 50, 0));
 
     // Overnight window (22:00..06:00 UTC) active at 02:00 UTC next day!
-    const nightPolicy = defaultWorkloadLifecyclePolicy('warm-interactive', {
+    const nightPolicy = defaultInfrastructureResourceLifecyclePolicy('warm-interactive', {
       workingHoursPrewarm: {
         timezoneOffsetMinutes: 0,
         startHour: 22,
@@ -282,14 +284,14 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
     });
     const tuesday2am = Date.UTC(2026, 10, 24, 2, 0, 0);
     expect(
-      evaluateWorkloadLifecycle(
+      evaluateInfrastructureResourceLifecycle(
         baseSnapshot({ state: 'suspended', stateEnteredAtMs: tuesday2am - HOUR }),
         tuesday2am,
         nightPolicy,
       ).action,
     ).toBe('prewarm');
     expect(
-      evaluateWorkloadLifecycle(
+      evaluateInfrastructureResourceLifecycle(
         baseSnapshot({
           state: 'warm',
           createdAtMs: tuesday2am - 2 * HOUR,
@@ -302,24 +304,27 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
 
     // always-on never idles out
     expect(
-      evaluateWorkloadLifecycle(
-        baseSnapshot({ workloadClass: 'always-on', lastActivityAtMs: BASE_TIME - 30 * DAY }),
+      evaluateInfrastructureResourceLifecycle(
+        baseSnapshot({
+          infrastructureResourceClass: 'always-on',
+          lastActivityAtMs: BASE_TIME - 30 * DAY,
+        }),
         BASE_TIME,
       ).action,
     ).toBe('none');
   });
 
   it('rejects NaN/invalid inputs and clamps clock skew safely (H2)', () => {
-    expect(() => evaluateWorkloadLifecycle(baseSnapshot(), Number.NaN)).toThrow();
+    expect(() => evaluateInfrastructureResourceLifecycle(baseSnapshot(), Number.NaN)).toThrow();
     expect(() =>
-      evaluateWorkloadLifecycle(baseSnapshot({ inFlightTurns: -1 }), BASE_TIME),
+      evaluateInfrastructureResourceLifecycle(baseSnapshot({ inFlightTurns: -1 }), BASE_TIME),
     ).toThrow();
     expect(() =>
-      evaluateWorkloadLifecycle(baseSnapshot({ rssMemoryMb: Number.NaN }), BASE_TIME),
+      evaluateInfrastructureResourceLifecycle(baseSnapshot({ rssMemoryMb: Number.NaN }), BASE_TIME),
     ).toThrow();
 
     // Clock skew (nowMs < lastActivityAtMs) clamps elapsed to 0 cleanly
-    const skewed = evaluateWorkloadLifecycle(
+    const skewed = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ lastActivityAtMs: BASE_TIME + 5 * MINUTE }),
       BASE_TIME,
     );
@@ -328,37 +333,37 @@ describe('defaultWorkloadLifecyclePolicy and evaluateWorkloadLifecycle', () => {
 });
 
 describe('planStaggeredWakes', () => {
-  it('deduplicates workloadIds, sorts deterministically, and advances timestamps monotonically when slots=0 (H8)', () => {
+  it('deduplicates infrastructureResourceIds, sorts deterministically, and advances timestamps monotonically when slots=0 (H8)', () => {
     const requests = [
-      { workloadId: 'proj-b', priority: 1, requestedAtMs: 500 },
-      { workloadId: 'proj-b', priority: 5, requestedAtMs: 1200 }, // higher-priority duplicate wins
-      { workloadId: 'proj-a', priority: 10, requestedAtMs: 2000 },
-      { workloadId: 'proj-c', priority: 1, requestedAtMs: 1000 },
+      { infrastructureResourceId: 'resource-b', priority: 1, requestedAtMs: 500 },
+      { infrastructureResourceId: 'resource-b', priority: 5, requestedAtMs: 1200 }, // higher-priority duplicate wins
+      { infrastructureResourceId: 'resource-a', priority: 10, requestedAtMs: 2000 },
+      { infrastructureResourceId: 'resource-c', priority: 1, requestedAtMs: 1000 },
     ];
 
     const plan = planStaggeredWakes(requests, 5_000, {
       maxConcurrentWakes: 2,
       minSpacingMs: 4_000,
     });
-    expect(plan.launchNow.map((r) => r.workloadId)).toEqual(['proj-a']);
+    expect(plan.launchNow.map((r) => r.infrastructureResourceId)).toEqual(['resource-a']);
     expect(
       plan.defer.map((d) => ({
-        id: d.request.workloadId,
+        id: d.request.infrastructureResourceId,
         prio: d.request.priority,
         at: d.earliestLaunchAtMs,
         reason: d.reason,
       })),
     ).toEqual([
-      { id: 'proj-b', prio: 5, at: 9_000, reason: 'spacing_interval' },
-      { id: 'proj-c', prio: 1, at: 13_000, reason: 'concurrency_limit' },
+      { id: 'resource-b', prio: 5, at: 9_000, reason: 'spacing_interval' },
+      { id: 'resource-c', prio: 1, at: 13_000, reason: 'concurrency_limit' },
     ]);
 
     // When availableSlots === 0, timestamps are strictly monotonic (no collisions)
     const saturated = planStaggeredWakes(
       [
-        { workloadId: 'w1', requestedAtMs: 100 },
-        { workloadId: 'w2', requestedAtMs: 200 },
-        { workloadId: 'w3', requestedAtMs: 300 },
+        { infrastructureResourceId: 'w1', requestedAtMs: 100 },
+        { infrastructureResourceId: 'w2', requestedAtMs: 200 },
+        { infrastructureResourceId: 'w3', requestedAtMs: 300 },
       ],
       10_000,
       { maxConcurrentWakes: 2, inFlightWakeCount: 2, minSpacingMs: 0 },
@@ -371,7 +376,7 @@ describe('planStaggeredWakes', () => {
       planStaggeredWakes([], Number.NaN, { maxConcurrentWakes: 1, minSpacingMs: 0 }),
     ).toThrow();
     expect(() =>
-      planStaggeredWakes([{ workloadId: 'w1', requestedAtMs: Number.NaN }], 1000, {
+      planStaggeredWakes([{ infrastructureResourceId: 'w1', requestedAtMs: Number.NaN }], 1000, {
         maxConcurrentWakes: 1,
         minSpacingMs: 0,
       }),
