@@ -270,6 +270,33 @@ describe('planetscale services', () => {
     expect(reads).toBe(3);
   });
 
+  it('keeps waiting while a just-created branch still answers 404', async () => {
+    let reads = 0;
+    const { client } = api(() => {
+      reads += 1;
+      if (reads < 3) return Response.json({ error: 'not found' }, { status: 404 });
+      return Response.json({ ...stagingBranch, ready: true });
+    });
+    const branch = await waitForPlanetScaleBranchReady(
+      client,
+      { organization: 'inixiative', database: 'template', branch: 'staging' },
+      { intervalMs: 1 },
+    );
+    expect(branch.ready).toBe(true);
+    expect(reads).toBe(3);
+  });
+
+  it('answers not found when the branch never appears', async () => {
+    const { client } = api(() => Response.json({ error: 'not found' }, { status: 404 }));
+    await expect(
+      waitForPlanetScaleBranchReady(
+        client,
+        { organization: 'inixiative', database: 'template', branch: 'staging' },
+        { intervalMs: 5, waitMs: 1 },
+      ),
+    ).rejects.toMatchObject({ code: 'provider_not_found' });
+  });
+
   it('gives up waiting after the wait it was given', async () => {
     const { client } = api(() => Response.json({ ...stagingBranch, ready: false }));
     await expect(

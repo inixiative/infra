@@ -13,9 +13,11 @@ export const waitForPlanetScaleBranchReady = async (
   const deadline = Date.now() + waitMs;
   for (;;) {
     const branch = await fetchPlanetScaleBranch(client, input, callOptions);
-    if (!branch) throw new ApiError('provider_not_found', 404);
-    if (branch.ready) return branch;
-    if (Date.now() + intervalMs > deadline || callOptions.signal?.aborted)
+    if (branch?.ready) return branch;
+    const outOfTime = Date.now() + intervalMs > deadline || callOptions.signal?.aborted;
+    // why: a branch PlanetScale has just been asked for can answer 404 before it exists.
+    if (outOfTime && !branch) throw new ApiError('provider_not_found', 404);
+    if (outOfTime)
       throw new ApiError('provider_temporarily_unavailable', 502, null, 'branch not ready', 408);
     await pause(intervalMs);
   }
