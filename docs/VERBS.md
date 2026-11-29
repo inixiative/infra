@@ -31,9 +31,13 @@ or `provider_temporarily_unavailable`, or it is `provider_failed` with a `provid
 more. A failed Fly or Render answer keeps the provider's own error message in `detail`; api-client
 redacts any credential the auth strategy added.
 
-Creating a Fly Machine, a Render service, a Railway project or service, a Railway deploy and a
-Firecracker snapshot get 30 seconds in the services unless the caller sets `timeoutMs`; every other
-call has api-client's 15-second default.
+A body that is not JSON, or a GraphQL answer with no `data`, is `provider_invalid_response`, and it
+is terminal: api-client reads it before any operation runs.
+
+`machines.create` (Fly), `services.create` (Render), `projects.create`, `services.create` and
+`serviceInstances.deploy` (Railway), and `snapshots.create` and `snapshots.load` (Firecracker)
+declare a 30-second `timeoutMs` on their definitions; a call's own `timeoutMs` still wins. Every
+other operation has api-client's 15-second default.
 
 ## Core (`src/core/`, the registries)
 

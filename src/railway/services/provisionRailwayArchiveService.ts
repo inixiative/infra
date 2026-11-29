@@ -5,7 +5,6 @@ import { ARCHIVE_IMAGE } from '../../core/archiveImage.ts';
 import { ARCHIVE_PORT } from '../../core/archivePort.ts';
 import { archiveTokenOrThrow } from '../../core/archiveTokenOrThrow.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
-import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { deployRailwayServiceInstance } from '../operations/deployRailwayServiceInstance.ts';
 import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
 import { updateRailwayServiceInstance } from '../operations/updateRailwayServiceInstance.ts';
@@ -61,11 +60,7 @@ export const provisionRailwayArchiveService = async (
   );
   const instance = await fetchRailwayServiceInstance(client, { serviceId, environmentId }, options);
   if (!instance.latestDeployment)
-    await deployRailwayServiceInstance(
-      client,
-      { serviceId, environmentId },
-      { timeoutMs: slowRequestTimeoutMs, ...options },
-    );
+    await deployRailwayServiceInstance(client, { serviceId, environmentId }, options);
   const domain =
     instance.domains[0] ??
     (await ensureRailwayServiceDomain(

@@ -1,6 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { acceptJson } from '../../core/acceptJson.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { flyMachineSchema } from '../flyMachineSchema.ts';
 import { readFlyError } from '../readFlyError.ts';
 
@@ -24,6 +25,7 @@ const checkSchema = z.object({
 export const createFlyMachine = makeApiOperation({
   key: 'machines.create',
   idempotent: false,
+  timeoutMs: slowRequestTimeoutMs,
   response: 'json',
   readError: readFlyError,
   input: z.object({

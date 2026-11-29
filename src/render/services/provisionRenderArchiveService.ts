@@ -4,7 +4,6 @@ import { ARCHIVE_IMAGE } from '../../core/archiveImage.ts';
 import { ARCHIVE_PORT } from '../../core/archivePort.ts';
 import { archiveTokenOrThrow } from '../../core/archiveTokenOrThrow.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
-import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { createRenderService } from '../operations/createRenderService.ts';
 import { fetchRenderPostgresConnectionInfo } from '../operations/fetchRenderPostgresConnectionInfo.ts';
 import { fetchRenderService } from '../operations/fetchRenderService.ts';
@@ -46,7 +45,7 @@ const createArchiveService = async (
         healthCheckPath: '/health',
       },
     },
-    { timeoutMs: slowRequestTimeoutMs, ...options },
+    options,
   );
   return service;
 };

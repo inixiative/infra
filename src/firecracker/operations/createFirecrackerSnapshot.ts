@@ -1,10 +1,12 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { acceptJson } from '../../core/acceptJson.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 
 export const createFirecrackerSnapshot = makeApiOperation({
   key: 'snapshots.create',
   idempotent: false,
+  timeoutMs: slowRequestTimeoutMs,
   response: 'empty',
   input: z.object({
     snapshot_type: z.enum(['Full', 'Diff']),

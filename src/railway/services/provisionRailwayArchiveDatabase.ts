@@ -2,7 +2,6 @@ import type { ApiClient } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { ARCHIVE_DATABASE } from '../../core/archiveDatabase.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
-import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { deployRailwayServiceInstance } from '../operations/deployRailwayServiceInstance.ts';
 import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
 import { fetchRailwayServiceVariables } from '../operations/fetchRailwayServiceVariables.ts';
@@ -68,10 +67,6 @@ export const provisionRailwayArchiveDatabase = async (
   );
   const instance = await fetchRailwayServiceInstance(client, { serviceId, environmentId }, options);
   if (!instance.latestDeployment)
-    await deployRailwayServiceInstance(
-      client,
-      { serviceId, environmentId },
-      { timeoutMs: slowRequestTimeoutMs, ...options },
-    );
+    await deployRailwayServiceInstance(client, { serviceId, environmentId }, options);
   return { projectId, environmentId, databaseServiceId: serviceId };
 };

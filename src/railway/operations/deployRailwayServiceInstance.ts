@@ -1,10 +1,12 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { railwayGraphqlErrorCode } from '../railwayGraphqlErrorCode.ts';
 
 export const deployRailwayServiceInstance = makeApiOperation({
   key: 'serviceInstances.deploy',
   idempotent: false,
+  timeoutMs: slowRequestTimeoutMs,
   response: 'graphql',
   errorCode: railwayGraphqlErrorCode,
   input: z.object({

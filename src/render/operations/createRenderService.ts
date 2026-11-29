@@ -1,12 +1,14 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { acceptJson } from '../../core/acceptJson.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { readRenderError } from '../readRenderError.ts';
 import { renderServiceSchema } from '../renderServiceSchema.ts';
 
 export const createRenderService = makeApiOperation({
   key: 'services.create',
   idempotent: false,
+  timeoutMs: slowRequestTimeoutMs,
   response: 'json',
   readError: readRenderError,
   input: z.object({

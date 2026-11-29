@@ -1,6 +1,5 @@
 import { type ApiClient, ApiError } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
-import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { fetchAllRailwayNodes } from '../fetchAllRailwayNodes.ts';
 import { createRailwayProject } from '../operations/createRailwayProject.ts';
 import { fetchRailwayEnvironmentsPage } from '../operations/fetchRailwayEnvironmentsPage.ts';
@@ -38,10 +37,6 @@ export const ensureRailwayProject = async (
   }
   const project =
     (await fetchRailwayProjectByName(client, { workspaceId, name }, options)) ??
-    (await createRailwayProject(
-      client,
-      { workspaceId, name },
-      { timeoutMs: slowRequestTimeoutMs, ...options },
-    ));
+    (await createRailwayProject(client, { workspaceId, name }, options));
   return { projectId: project.id, environmentId: productionEnvironmentId(project.environments) };
 };

@@ -338,6 +338,8 @@ describe('flyInfrastructureResourceServices', () => {
       'machines.suspend',
       'machines.wait',
     ]);
+    expect(flyOperations['machines.create'].definition.timeoutMs).toBe(30_000);
+    expect(flyOperations['machines.read'].definition).not.toHaveProperty('timeoutMs');
     for (const [key, operation] of Object.entries(flyOperations)) {
       expect(key).toBe(operation.definition.key);
     }

@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { railwayGraphqlErrorCode } from '../railwayGraphqlErrorCode.ts';
 import { railwayProjectSummarySchema } from '../railwayProjectSummarySchema.ts';
 
 export const createRailwayProject = makeApiOperation({
   key: 'projects.create',
   idempotent: false,
+  timeoutMs: slowRequestTimeoutMs,
   response: 'graphql',
   errorCode: railwayGraphqlErrorCode,
   input: z.object({

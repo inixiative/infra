@@ -5,7 +5,6 @@ import type {
   InfrastructureResourceHandle,
   InfrastructureResourceSpec,
 } from '../../core/contracts.ts';
-import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { createRenderService } from '../operations/createRenderService.ts';
 import { renderPlanForMemoryMb } from '../renderPlanForMemoryMb.ts';
 import { RENDER_REGION } from '../renderRegion.ts';
@@ -44,7 +43,7 @@ export const provisionRenderInfrastructureResource = async (
           : undefined,
       },
     },
-    { timeoutMs: slowRequestTimeoutMs, ...options },
+    options,
   );
   return {
     provider: 'render',
