@@ -116,7 +116,7 @@
   },
   "packageManager": "bun@1.4.4",
   "dependencies": {
-    "@inixiative/api-client": "^0.2.3"
+    "@inixiative/api-client": "^0.2.5"
   },
   "peerDependencies": {
     "zod": "^4.3.6"

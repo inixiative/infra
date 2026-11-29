@@ -75,6 +75,21 @@ describe('cloudflare operations', () => {
   });
 });
 
+describe('pagesProjects.read', () => {
+  it('reads a missing project as null, even with no body', async () => {
+    const { send } = stubSend(() => new Response(null, { status: 404 }));
+    expect(
+      await cloudflareOperations['pagesProjects.read'](
+        makeCloudflareClient(async () => 'cf', { send }),
+        {
+          accountId: 'acct',
+          projectName: 'gone',
+        },
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('ensureCloudflarePagesProject', () => {
   it('returns the project it finds', async () => {
     const { requests, send } = stubSend(() => envelope(project));

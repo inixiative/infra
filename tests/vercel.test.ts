@@ -41,6 +41,18 @@ describe('vercel operations', () => {
     expect(requests[0]?.headers.get('Authorization')).toBe('Bearer from-source');
   });
 
+  it('reads a missing project as null, even with no body', async () => {
+    const { send } = stubSend(() => new Response(null, { status: 404 }));
+    expect(
+      await vercelOperations['projects.read'](
+        makeVercelClient(async () => 't', { send }),
+        {
+          idOrName: 'gone',
+        },
+      ),
+    ).toBeNull();
+  });
+
   it('connects a GitHub repository to a project', async () => {
     const { requests, send } = stubSend(() => Response.json(project));
     const client = makeVercelClient(async () => 't', { send });

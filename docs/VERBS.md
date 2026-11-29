@@ -186,7 +186,7 @@ Constants and registries: `VERCEL_API_URL`, `vercelOperations`.
 | `roles.create` | POST …/branches/:branch/roles (Postgres; inherits `postgres` unless told otherwise) |
 | `serviceTokens.create` | POST organizations/:organization/service-tokens |
 
-Every list operation answers one page, `{ data, next_page }`; `planetscalePagination` describes the paging for `fetchAllApiPages`.
+Every list operation answers one page, `{ data, next_page }`; `planetscalePagination` describes the paging for `fetchAllApiPages`, stopping when `next_page` is null.
 
 Constants and registries: `PLANETSCALE_API_URL`, `planetscaleOperations`, `planetscalePagination`.
 

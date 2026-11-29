@@ -90,6 +90,39 @@ describe('planetscale operations', () => {
     ]);
   });
 
+  it('stops walking at next_page null, even on a full last page', async () => {
+    const full = Array.from({ length: 25 }, (_, index) => ({
+      slug: `r${index}`,
+      display_name: `r${index}`,
+      enabled: true,
+    }));
+    const { requests, client: api } = client(() => Response.json({ data: full, next_page: null }));
+    const regions = await fetchPlanetScaleEnabledRegions(api, { organization: 'inixiative' });
+    expect(regions).toHaveLength(25);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('reads a missing branch or database as null, with or without a body', async () => {
+    const { client: api } = client((request) =>
+      request.path.endsWith('/branches/gone')
+        ? new Response(null, { status: 404 })
+        : Response.json({ code: 'not_found', message: 'Not Found' }, { status: 404 }),
+    );
+    expect(
+      await planetscaleOperations['branches.read'](api, {
+        organization: 'inixiative',
+        database: 'template',
+        branch: 'gone',
+      }),
+    ).toBeNull();
+    expect(
+      await planetscaleOperations['databases.read'](api, {
+        organization: 'inixiative',
+        database: 'gone',
+      }),
+    ).toBeNull();
+  });
+
   it('creates a branch from its parent', async () => {
     const { requests, client: api } = client(() => Response.json(stagingBranch));
     await planetscaleOperations['branches.create'](api, {
