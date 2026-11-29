@@ -10,7 +10,6 @@ export type { PlanetScaleServiceToken } from './planetScaleServiceToken.ts';
 export { PLANETSCALE_API_URL } from './planetscaleApiUrl.ts';
 export { planetscaleOperations } from './planetscaleOperations.ts';
 export { planetscalePagination } from './planetscalePagination.ts';
-export type { PlanetScaleReadyWaitOptions } from './planetscaleReadyWaitOptions.ts';
 export { planetscaleRoleConnectionUrl } from './planetscaleRoleConnectionUrl.ts';
 export { createPlanetScaleRoleWhenBranchReady } from './services/createPlanetScaleRoleWhenBranchReady.ts';
 export { ensurePlanetScaleBranch } from './services/ensurePlanetScaleBranch.ts';

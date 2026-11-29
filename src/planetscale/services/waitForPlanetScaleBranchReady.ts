@@ -1,13 +1,13 @@
 import { type ApiClient, ApiError } from '@inixiative/api-client';
+import type { ReadyWaitOptions } from '../../core/readyWaitOptions.ts';
 import { fetchPlanetScaleBranch } from '../operations/fetchPlanetScaleBranch.ts';
-import type { PlanetScaleReadyWaitOptions } from '../planetscaleReadyWaitOptions.ts';
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const waitForPlanetScaleBranchReady = async (
   client: ApiClient,
   input: Parameters<typeof fetchPlanetScaleBranch>[1],
-  options: PlanetScaleReadyWaitOptions = {},
+  options: ReadyWaitOptions = {},
 ) => {
   const { intervalMs = 3_000, waitMs = 300_000, ...callOptions } = options;
   const deadline = Date.now() + waitMs;

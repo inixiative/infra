@@ -1,6 +1,6 @@
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 
-export type PlanetScaleReadyWaitOptions = ApiOperationOptions & {
+export type ReadyWaitOptions = ApiOperationOptions & {
   intervalMs?: number;
   waitMs?: number;
 };

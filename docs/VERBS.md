@@ -35,8 +35,8 @@ redacts any credential the auth strategy added.
 A body that is not JSON, or a GraphQL answer with no `data`, is `provider_invalid_response`, and it
 is terminal: api-client reads it before any operation runs.
 
-`machines.create` (Fly), `services.create` (Render), `projects.create`, `services.create` and
-`serviceInstances.deploy` (Railway), and `snapshots.create` and `snapshots.load` (Firecracker)
+`machines.create` (Fly), `services.create` (Render), `projects.create`, `environments.create`,
+`services.create`, `serviceInstances.deploy` and `templates.deploy` (Railway), and `snapshots.create` and `snapshots.load` (Firecracker)
 declare a 30-second `timeoutMs` on their definitions; a call's own `timeoutMs` still wins. Every
 other operation has api-client's 15-second default.
 
@@ -98,12 +98,15 @@ errors with `railwayGraphqlErrorCode`.
 
 | Root field | Key | What it does |
 | --- | --- | --- |
-| `apiToken.workspaces` | `workspaces.list` | The workspaces the token reaches. |
+| `apiToken.workspaces` | `workspaces.list` | The workspaces a workspace or account API token reaches. |
+| `me.workspaces` | `userWorkspaces.list` | The workspaces a user token (`railway login`) belongs to; `apiToken` refuses a user token with "Not Authorized". |
 | `projects` | `projects.list` | One page of a workspace's projects with their environments. |
 | `projectCreate` | `projects.create` | Create a project with a default environment. |
 | `projectScheduleDelete` | `projects.scheduleDelete` | Schedule a project for deletion. |
 | `project.environments` | `environments.list` | One page of a project's environments. |
+| `environmentCreate` | `environments.create` | Create an environment, duplicating `sourceEnvironmentId` when given (`railway environment new --duplicate`). |
 | `environmentRename` | `environments.rename` | Rename an environment. |
+| `environmentDelete` | `environments.delete` | Delete an environment; an answer of `false` is `provider_temporarily_unavailable`. |
 | `project.services` | `services.list` | One page of a project's services. |
 | `serviceCreate` | `services.create` | Create a service in an environment. |
 | `service` | `services.read` | A service's project. |
@@ -121,11 +124,14 @@ errors with `railwayGraphqlErrorCode`.
 | `environment.volumeInstances` | `volumeInstances.list` | One page of an environment's volume mounts. |
 | `volumeCreate` | `volumes.create` | Mount a new volume on a service. |
 | `volumeUpdate` | `volumes.rename` | Rename a volume. |
-| `variables` | `variables.read` | A service instance's unrendered variables. |
+| `variables` | `variables.read` | A service instance's variables, rendered (references resolved) unless `unrendered: true`. |
 | `variableCollectionUpsert` | `variables.upsert` | Upsert variables, skipping the deploy by default. |
 | `serviceDomainCreate` | `serviceDomains.create` | Create a service domain on an optional port. |
 | `project.buckets` | `buckets.list` | One page of a project's S3-compatible buckets. |
 | `bucketCreate` | `buckets.create` | Create a bucket. |
+| `template` | `templates.read` | A template by code (`postgres`, `redis`, …) with its serialized config. |
+| `templateDeployV2` | `templates.deploy` | Deploy a template's serialized config into a project environment; answers the workflow id. |
+| `workflowStatus` | `workflows.read` | A workflow's status (`Running`, `NotFound`, `Complete`, `Error`) and error. |
 | `bucketS3Credentials` | `bucketCredentials.read` | A bucket's S3 credentials; `provider_temporarily_unavailable` until Railway has made them. |
 
 | Verb | Name | What it does |
@@ -137,6 +143,9 @@ errors with `railwayGraphqlErrorCode`.
 | ensure | `ensureRailwayVolume` | Mount a volume at a path unless the service already has one there. |
 | ensure | `ensureRailwayServiceDomain` | Keep a service's first domain or create one. |
 | ensure | `ensureRailwayBucket` | Find a project's bucket by name or create it. |
+| ensure | `ensureRailwayDatabase` | Find a project's service by name, or add a database (`postgres`, `mysql`, `redis`, `mongo`) the way `railway add -d` does: read Railway's template, fill each variable from `variables` or its default (a required one with neither is `invalid_request`), deploy it into the environment, wait for the workflow, and name the one new service. No new service is `provider_failed`, more than one is `conflict`. |
+| wait | `waitForRailwayWorkflow` | Read a workflow every `intervalMs` (2 s), through `NotFound` and `Running`, until `Complete`, for at most `waitMs` (5 min); `Error` is `provider_deploy_failed` with Railway's error in `detail`, the deadline `provider_temporarily_unavailable` with `providerStatus` 408. |
+| fetch | `fetchAllRailwayNodes` | Walk every page of a Railway connection (`first`/`after`, 100 a page) through one page operation and return its nodes. |
 | connect | `connectRailwayServiceToGitHub` | Point a service instance at a repository and add the branch's deploy trigger unless it exists. |
 
 Services and constants: `RAILWAY_API_URL`, `RAILWAY_DATABASE_SERVICE`, `RAILWAY_ARCHIVE_SERVICE`,
@@ -355,6 +364,7 @@ Constants and registries: `CLOUDFLARE_API_URL`, `cloudflareOperations`.
 | `folders.create` | POST v2/folders |
 | `secretImports.list` | GET v2/secret-imports |
 | `secretImports.create` | POST v2/secret-imports |
+| `secrets.list` | GET v4/secrets: values, references expanded, imports included unless `includeImports: false` (what `infisical secrets` prints); answers `{ secrets, imports }` |
 | `secrets.read` | GET v4/secrets/:secretName |
 | `secrets.set` | PATCH v4/secrets/batch with mode upsert |
 | `railwayConnections.list` | GET v1/app-connections/railway |
@@ -402,9 +412,9 @@ Constants and registries: `RESEND_API_URL`, `resendOperations`.
 `InfrastructureResourceLifecycleAction`, `InfrastructureResourceLifecycleDecision`,
 `StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`, `DeferredWake`,
 `StaggeredWakePlan`, `HostingCostProjectionInput`, `HostingCostProjection`.
-`PlanetScaleReadyWaitOptions`, `VercelTeam`, `VercelProject`, `VercelGitNamespace`,
+`ReadyWaitOptions`, `VercelTeam`, `VercelProject`, `VercelGitNamespace`,
 `VercelEnvironmentTarget`, `PlanetScaleOrganization`, `PlanetScaleRegion`, `PlanetScaleDatabase`,
 `PlanetScaleBranch`, `PlanetScalePassword`, `PlanetScaleRole`, `PlanetScaleServiceToken`,
 `CloudflareAccount`, `CloudflarePagesProject`, `CloudflarePagesEnvVars`, `InfisicalOrganization`,
-`InfisicalProject`, `InfisicalEnvironment`, `InfisicalFolder`, `InfisicalSecretImport`,
+`InfisicalProject`, `InfisicalEnvironment`, `InfisicalSecret`, `InfisicalFolder`, `InfisicalSecretImport`,
 `InfisicalAppConnection`, `InfisicalRailwaySync`, `InfisicalVercelSync`, `ResendDomain`.

@@ -1,13 +1,13 @@
 import type { ApiClient } from '@inixiative/api-client';
+import type { ReadyWaitOptions } from '../../core/readyWaitOptions.ts';
 import { createPlanetScaleBranch } from '../operations/createPlanetScaleBranch.ts';
 import { fetchPlanetScaleBranch } from '../operations/fetchPlanetScaleBranch.ts';
-import type { PlanetScaleReadyWaitOptions } from '../planetscaleReadyWaitOptions.ts';
 import { waitForPlanetScaleBranchReady } from './waitForPlanetScaleBranchReady.ts';
 
 export const ensurePlanetScaleBranch = async (
   client: ApiClient,
   input: Parameters<typeof createPlanetScaleBranch>[1],
-  options: PlanetScaleReadyWaitOptions = {},
+  options: ReadyWaitOptions = {},
 ) => {
   const { organization, database } = input;
   const existing = await fetchPlanetScaleBranch(

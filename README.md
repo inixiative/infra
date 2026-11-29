@@ -63,7 +63,8 @@ const machine = await flyOperations['machines.read'](fly, {
   archive host's services, each checked with `satisfies` so a provider missing one does not compile.
 - **Railway (`src/railway/`)**: GraphQL operations (`response: 'graphql'`, Railway's error codes read
   by `railwayGraphqlErrorCode`), the compositions template's `init/` uses (`ensureRailwayProject`,
-  `ensureRailwayService`, `ensureRailwayVolume`, `connectRailwayServiceToGitHub`, …), and the
+  `ensureRailwayService`, `ensureRailwayVolume`, `ensureRailwayDatabase`,
+  `connectRailwayServiceToGitHub`, …), and the
   infrastructure resource and archive hosting services.
 - **Render (`src/render/`)**: REST operations, the plan-tier table, and the infrastructure resource
   and archive hosting services.

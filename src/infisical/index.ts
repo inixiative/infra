@@ -8,6 +8,7 @@ export type { InfisicalOrganization } from './infisicalOrganization.ts';
 export type { InfisicalProject } from './infisicalProject.ts';
 export { infisicalProjectSlug } from './infisicalProjectSlug.ts';
 export type { InfisicalRailwaySync } from './infisicalRailwaySync.ts';
+export type { InfisicalSecret } from './infisicalSecret.ts';
 export type { InfisicalSecretImport } from './infisicalSecretImport.ts';
 export type { InfisicalVercelSync } from './infisicalVercelSync.ts';
 export { ensureInfisicalFolder } from './services/ensureInfisicalFolder.ts';
