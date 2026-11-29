@@ -8,6 +8,7 @@ import * as rootApi from '../src/index.ts';
 import * as infisicalApi from '../src/infisical/index.ts';
 import * as lifecycleApi from '../src/lifecycle/index.ts';
 import * as planetscaleApi from '../src/planetscale/index.ts';
+import * as providersApi from '../src/providers/index.ts';
 import * as railwayApi from '../src/railway/index.ts';
 import * as renderApi from '../src/render/index.ts';
 import * as resendApi from '../src/resend/index.ts';
@@ -27,6 +28,7 @@ const ENTRYPOINTS = [
   { file: 'src/cloudflare/index.ts', mod: cloudflareApi },
   { file: 'src/infisical/index.ts', mod: infisicalApi },
   { file: 'src/resend/index.ts', mod: resendApi },
+  { file: 'src/providers/index.ts', mod: providersApi },
 ] as const;
 
 const parseExportedSymbols = (source: string): string[] => {

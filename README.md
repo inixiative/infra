@@ -55,6 +55,9 @@ const machine = await flyOperations['machines.read'](fly, {
 - **Core (`src/core/`)**: the contracts (`InfrastructureResourceServices`,
   `ArchiveHostingServices`, specs, handles, statuses), the provider capability registry
   (`INFRA_PROVIDERS`), `makeUnixSocketSend`, `ignoreNotFound`, and the Archive deployment constants.
+- **Provider lists (`src/providers/`, import `@inixiative/infra/providers`)**: the provider ids,
+  `ARCHIVE_HOSTING_PROVIDERS` and their narrowing helpers, with no operations or schemas, so a
+  browser bundle can import them. `isRetryableInfraError` (root) answers the retry table in VERBS.
 - **Registries (`src/`)**: `infrastructureResourceServicesByProvider` holds every implemented
   provider's seven infrastructure resource services and `archiveHostingServicesByProvider` every
   archive host's services, each checked with `satisfies` so a provider missing one does not compile.

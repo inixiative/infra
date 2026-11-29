@@ -13,6 +13,7 @@ export default node({
     'src/cloudflare/index.ts',
     'src/infisical/index.ts',
     'src/resend/index.ts',
+    'src/providers/index.ts',
   ],
   splitting: true,
   minify: true,

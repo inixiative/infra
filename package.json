@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/infra",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Infrastructure and hosting operations (Railway, Render, Fly.io Machines, Firecracker; Vercel, PlanetScale, Cloudflare Pages, Infisical, Resend) on @inixiative/api-client, the services composed from them, and infrastructure resource lifecycle, wind-down, staggered wake and hosting cost projection.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -102,6 +102,11 @@
       "types": "./dist/resend/index.d.ts",
       "import": "./dist/resend/index.js",
       "require": "./dist/resend/index.cjs"
+    },
+    "./providers": {
+      "types": "./dist/providers/index.d.ts",
+      "import": "./dist/providers/index.js",
+      "require": "./dist/providers/index.cjs"
     }
   },
   "devDependencies": {
@@ -120,5 +125,6 @@
   "peerDependencies": {
     "zod": "^4.3.6"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.4",
+  "sideEffects": false
 }

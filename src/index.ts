@@ -43,6 +43,7 @@ export { INFRA_PROVIDERS } from './core/infraProviders.ts';
 export { isArchiveHostingProvider } from './core/isArchiveHostingProvider.ts';
 export { isImplementedInfraProvider } from './core/isImplementedInfraProvider.ts';
 export { isInfraProvider } from './core/isInfraProvider.ts';
+export { isRetryableInfraError } from './core/isRetryableInfraError.ts';
 export { makeBearerClient } from './core/makeBearerClient.ts';
 export { makeUnixSocketSend } from './core/makeUnixSocketSend.ts';
 export { PLANNED_INFRA_PROVIDERS } from './core/plannedInfraProviders.ts';
