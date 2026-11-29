@@ -4,6 +4,9 @@
   "workspaces": {
     "": {
       "name": "@inixiative/infra",
+      "dependencies": {
+        "@inixiative/api-client": "^0.2.0",
+      },
       "devDependencies": {
         "@biomejs/biome": "2.5.2",
         "@inixiative/config": "^0.5.258",
@@ -12,6 +15,7 @@
         "lefthook": "2.1.9",
         "tsup": "8.5.1",
         "typescript": "6.0.3",
+        "zod": "^4.3.6",
       },
     },
   },
@@ -85,6 +89,8 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.27.7", "", { "os": "win32", "cpu": "ia32" }, "sha512-SmwKXe6VHIyZYbBLJrhOoCJRB/Z1tckzmgTLfFYOfpMAx63BJEaL9ExI8x7v0oAO3Zh6D/Oi1gVxEYr5oUCFhw=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.27.7", "", { "os": "win32", "cpu": "x64" }, "sha512-56hiAJPhwQ1R4i+21FVF7V8kSD5zZTdHcVuRFMW0hn753vVfQN8xlx4uOPT4xoGH0Z/oVATuR82AiqSTDIpaHg=="],
+
+    "@inixiative/api-client": ["@inixiative/api-client@0.2.0", "", {}, "sha512-DRKcwLgrkJ/yfjxYcADwfGc5MmW/O1aYcIyR/pGyx1rTcVqHhhRZMTvGwYLUgj8REOqF8ecFHvbkPFIHrOwxmw=="],
 
     "@inixiative/config": ["@inixiative/config@0.5.258", "", { "peerDependencies": { "@biomejs/biome": ">=2.5.0", "tsup": ">=8.5.0", "typescript": ">=6.0.0" }, "optionalPeers": ["@biomejs/biome", "tsup", "typescript"], "bin": { "inixiative-config": "dist/cli.js" } }, "sha512-P9g1o7MBQuR8V7Z9h0w+kN7ndCsyj5L7TipXlL2Gb6PDM//i2ckMmVgMvA/0DfyUMAx6n35EoRSJnaGjT/QMHw=="],
 
@@ -263,5 +269,7 @@
     "ufo": ["ufo@1.6.4", "", {}, "sha512-JFNbkD1Svwe0KvGi8GOeLcP4kAWQ609twvCdcHxq1oSL8svv39ZuSvajcD8B+5D0eL4+s1Is2D/O6KN3qcTeRA=="],
 
     "undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
+
+    "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
   }
 }

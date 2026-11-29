@@ -31,7 +31,12 @@
     "firecracker",
     "microvm",
     "lifecycle",
-    "inixiative"
+    "inixiative",
+    "vercel",
+    "planetscale",
+    "cloudflare",
+    "infisical",
+    "resend"
   ],
   "author": "Aron Greenspan",
   "license": "MIT",
@@ -72,6 +77,31 @@
       "types": "./dist/lifecycle/index.d.ts",
       "import": "./dist/lifecycle/index.js",
       "require": "./dist/lifecycle/index.cjs"
+    },
+    "./vercel": {
+      "types": "./dist/vercel/index.d.ts",
+      "import": "./dist/vercel/index.js",
+      "require": "./dist/vercel/index.cjs"
+    },
+    "./planetscale": {
+      "types": "./dist/planetscale/index.d.ts",
+      "import": "./dist/planetscale/index.js",
+      "require": "./dist/planetscale/index.cjs"
+    },
+    "./cloudflare": {
+      "types": "./dist/cloudflare/index.d.ts",
+      "import": "./dist/cloudflare/index.js",
+      "require": "./dist/cloudflare/index.cjs"
+    },
+    "./infisical": {
+      "types": "./dist/infisical/index.d.ts",
+      "import": "./dist/infisical/index.js",
+      "require": "./dist/infisical/index.cjs"
+    },
+    "./resend": {
+      "types": "./dist/resend/index.d.ts",
+      "import": "./dist/resend/index.js",
+      "require": "./dist/resend/index.cjs"
     }
   },
   "devDependencies": {
@@ -79,9 +109,16 @@
     "@inixiative/config": "^0.5.258",
     "@types/bun": "1.4.4",
     "@types/node": "^25.3.5",
+    "lefthook": "2.1.9",
     "tsup": "8.5.1",
     "typescript": "6.0.3",
-    "lefthook": "2.1.9"
+    "zod": "^4.3.6"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.4",
+  "dependencies": {
+    "@inixiative/api-client": "^0.2.0"
+  },
+  "peerDependencies": {
+    "zod": "^4.3.6"
+  }
 }
