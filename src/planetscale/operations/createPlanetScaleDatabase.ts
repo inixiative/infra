@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { planetscaleDatabaseSchema } from '../planetscaleDatabaseSchema.ts';
 import { readPlanetScaleError } from '../readPlanetScaleError.ts';
 
 export const createPlanetScaleDatabase = makeApiOperation({
   key: 'databases.create',
   idempotent: false,
+  timeoutMs: slowRequestTimeoutMs,
   response: 'json',
   readError: readPlanetScaleError,
   meta: { name: 'Create a PlanetScale database', resourceKind: 'database' },

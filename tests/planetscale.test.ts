@@ -190,7 +190,7 @@ describe('planetscale operations', () => {
         newName: 'prod',
       }),
     ).rejects.toMatchObject({
-      code: 'planetscale_branch_not_ready',
+      code: 'provider_temporarily_unavailable',
       detail: 'Cluster is not ready yet',
       providerStatus: 422,
     });
@@ -278,7 +278,7 @@ describe('planetscale services', () => {
         { organization: 'inixiative', database: 'template', branch: 'staging' },
         { intervalMs: 5, waitMs: 1 },
       ),
-    ).rejects.toMatchObject({ code: 'planetscale_branch_not_ready' });
+    ).rejects.toMatchObject({ code: 'provider_temporarily_unavailable' });
   });
 
   it('renames a branch once it is ready, and not again when the new name already exists', async () => {

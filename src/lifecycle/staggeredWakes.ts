@@ -1,5 +1,3 @@
-import { InfraError } from '../core/infraError.ts';
-
 const DEFAULT_CONCURRENCY_RETRY_FLOOR_MS = 1_000;
 
 export type StaggeredWakeRequest = {
@@ -44,19 +42,13 @@ const deduplicateRequests = (requests: readonly StaggeredWakeRequest[]): Stagger
   const byInfrastructureResourceId = new Map<string, StaggeredWakeRequest>();
   for (const request of requests) {
     if (!request.infrastructureResourceId) {
-      throw new InfraError(
-        'invalid_request',
-        'StaggeredWakeRequest.infrastructureResourceId must be non-empty',
-      );
+      throw new RangeError('StaggeredWakeRequest.infrastructureResourceId must be non-empty');
     }
     if (!Number.isFinite(request.requestedAtMs)) {
-      throw new InfraError(
-        'invalid_request',
-        `requestedAtMs must be finite (got ${request.requestedAtMs})`,
-      );
+      throw new RangeError(`requestedAtMs must be finite (got ${request.requestedAtMs})`);
     }
     if (request.priority !== undefined && !Number.isFinite(request.priority)) {
-      throw new InfraError('invalid_request', `priority must be finite (got ${request.priority})`);
+      throw new RangeError(`priority must be finite (got ${request.priority})`);
     }
 
     const existing = byInfrastructureResourceId.get(request.infrastructureResourceId);
@@ -73,26 +65,21 @@ export const planStaggeredWakes = (
   options: StaggeredWakeOptions,
 ): StaggeredWakePlan => {
   if (!Number.isFinite(nowMs)) {
-    throw new InfraError('invalid_request', `nowMs must be finite (got ${nowMs})`);
+    throw new RangeError(`nowMs must be finite (got ${nowMs})`);
   }
   if (!Number.isInteger(options.maxConcurrentWakes) || options.maxConcurrentWakes < 1) {
-    throw new InfraError(
-      'invalid_request',
+    throw new RangeError(
       `maxConcurrentWakes must be an integer >= 1 (got ${options.maxConcurrentWakes})`,
     );
   }
   if (!Number.isFinite(options.minSpacingMs) || options.minSpacingMs < 0) {
-    throw new InfraError(
-      'invalid_request',
-      `minSpacingMs must be a finite number >= 0 (got ${options.minSpacingMs})`,
-    );
+    throw new RangeError(`minSpacingMs must be a finite number >= 0 (got ${options.minSpacingMs})`);
   }
   if (
     options.inFlightWakeCount !== undefined &&
     (!Number.isInteger(options.inFlightWakeCount) || options.inFlightWakeCount < 0)
   ) {
-    throw new InfraError(
-      'invalid_request',
+    throw new RangeError(
       `inFlightWakeCount must be an integer >= 0 (got ${options.inFlightWakeCount})`,
     );
   }
@@ -101,8 +88,7 @@ export const planStaggeredWakes = (
     options.lastWakeLaunchedAtMs !== null &&
     !Number.isFinite(options.lastWakeLaunchedAtMs)
   ) {
-    throw new InfraError(
-      'invalid_request',
+    throw new RangeError(
       `lastWakeLaunchedAtMs must be finite or null (got ${options.lastWakeLaunchedAtMs})`,
     );
   }

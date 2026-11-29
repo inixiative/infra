@@ -1,3 +1,4 @@
+export { archiveHostingServicesByProvider } from './archiveHostingServicesByProvider.ts';
 export {
   CLOUDFLARE_API_URL,
   type CloudflareAccount,
@@ -5,83 +6,56 @@ export {
   type CloudflarePagesProject,
   cloudflareOperations,
   ensureCloudflarePagesProject,
-  makeCloudflareClient,
 } from './cloudflare/index.ts';
-export {
-  ARCHIVE_DATABASE,
-  ARCHIVE_IMAGE,
-  ARCHIVE_PORT,
-  type ArchiveDeployment,
-  type ArchiveDeploymentIds,
-  type ArchiveHostingDriver,
-  archiveTokenOrThrow,
-  type HostingWorkspace,
-  type ImageDeployStatus,
-  type InfrastructureResourceCpuKind,
-  type InfrastructureResourceCredentials,
-  type InfrastructureResourceDriver,
-  type InfrastructureResourceHandle,
-  type InfrastructureResourceNetworkInterfaceSpec,
-  type InfrastructureResourcePortSpec,
-  type InfrastructureResourceRuntimeState,
-  type InfrastructureResourceSpec,
-  type InfrastructureResourceStatus,
-  type InfrastructureResourceUsage,
-  type InfrastructureResourceVolumeSpec,
+export { ARCHIVE_DATABASE } from './core/archiveDatabase.ts';
+export { ARCHIVE_HOSTING_PROVIDERS } from './core/archiveHostingProviders.ts';
+export { ARCHIVE_IMAGE } from './core/archiveImage.ts';
+export { ARCHIVE_PORT } from './core/archivePort.ts';
+export { archiveTokenOrThrow } from './core/archiveTokenOrThrow.ts';
+export type {
+  ArchiveDeployment,
+  ArchiveDeploymentIds,
+  ArchiveHostingProvider,
+  ArchiveHostingServices,
+  HostingWorkspace,
+  ImageDeployStatus,
+  ImplementedInfraProvider,
+  InfraBillingUnit,
+  InfraIsolationKind,
+  InfraProviderDescriptor,
+  InfraProviderId,
+  InfrastructureResourceCpuKind,
+  InfrastructureResourceHandle,
+  InfrastructureResourceNetworkInterfaceSpec,
+  InfrastructureResourcePortSpec,
+  InfrastructureResourceRuntimeState,
+  InfrastructureResourceServices,
+  InfrastructureResourceSpec,
+  InfrastructureResourceStatus,
+  InfrastructureResourceUsage,
+  InfrastructureResourceVolumeSpec,
+  PlannedInfraProvider,
 } from './core/contracts.ts';
-export {
-  assertNoEgressAllowlist,
-  InfraError,
-  type InfraErrorCode,
-  type InfraErrorDetails,
-  ignoreNotFound,
-  infraErrorForStatus,
-  isInfraError,
-  requireNonEmpty,
-} from './core/infraError.ts';
-export {
-  INFRA_REQUEST_TIMEOUT_MS,
-  type InfraFetchOptions,
-  sendInfraRequest,
-  sendUnixSocketHttpRequest,
-  stripTrailingSlash,
-} from './core/infraFetch.ts';
-export {
-  ARCHIVE_HOSTING_PROVIDERS,
-  type ArchiveHostingProvider,
-  IMPLEMENTED_INFRA_PROVIDERS,
-  type ImplementedInfraProvider,
-  INFRA_PROVIDERS,
-  type InfraBillingUnit,
-  type InfraIsolationKind,
-  type InfraProviderDescriptor,
-  type InfraProviderId,
-  infraProviderDescriptor,
-  isArchiveHostingProvider,
-  isImplementedInfraProvider,
-  isInfraProvider,
-  PLANNED_INFRA_PROVIDERS,
-  type PlannedInfraProvider,
-} from './core/providers.ts';
-export {
-  ARCHIVE_HOSTING_DRIVERS,
-  archiveHostingDriverForProvider,
-  INFRASTRUCTURE_RESOURCE_DRIVERS,
-  infrastructureResourceDriverForProvider,
-} from './drivers.ts';
+export { ignoreNotFound } from './core/ignoreNotFound.ts';
+export { IMPLEMENTED_INFRA_PROVIDERS } from './core/implementedInfraProviders.ts';
+export { infraProviderDescriptor } from './core/infraProviderDescriptor.ts';
+export { INFRA_PROVIDERS } from './core/infraProviders.ts';
+export { isArchiveHostingProvider } from './core/isArchiveHostingProvider.ts';
+export { isImplementedInfraProvider } from './core/isImplementedInfraProvider.ts';
+export { isInfraProvider } from './core/isInfraProvider.ts';
+export { makeBearerClient } from './core/makeBearerClient.ts';
+export { makeUnixSocketSend } from './core/makeUnixSocketSend.ts';
+export { PLANNED_INFRA_PROVIDERS } from './core/plannedInfraProviders.ts';
 export {
   FIRECRACKER_DEFAULT_BASE_URL,
-  type FirecrackerRequestInit,
-  type FirecrackerTransport,
-  firecrackerInfrastructureResourceDriver,
-  sendFirecrackerRequest,
+  firecrackerInfrastructureResourceServices,
+  firecrackerOperations,
 } from './firecracker/index.ts';
 export {
   FLY_MACHINES_API_URL,
   FLY_SUSPEND_MAX_MEMORY_MB,
-  type FlyRequestInit,
-  flyInfrastructureResourceDriver,
-  sendFlyRequest,
+  flyInfrastructureResourceServices,
+  flyOperations,
 } from './fly/index.ts';
 export {
   ensureInfisicalFolder,
@@ -103,9 +77,9 @@ export {
   type InfisicalVercelSync,
   infisicalOperations,
   infisicalProjectSlug,
-  makeInfisicalClient,
   renameInfisicalEnvironment,
 } from './infisical/index.ts';
+export { infrastructureResourceServicesByProvider } from './infrastructureResourceServicesByProvider.ts';
 export {
   type DeferredWake,
   type DeferredWakeReason,
@@ -156,26 +130,12 @@ export {
 } from './planetscale/index.ts';
 export {
   connectRailwayServiceToGitHub,
-  createRailwayBucket,
-  createRailwayProject,
-  deleteRailwayService,
-  deployRailwayServiceInstance,
-  deployRailwayServiceLatestCommit,
   ensureRailwayBucket,
   ensureRailwayProject,
   ensureRailwayService,
   ensureRailwayServiceDomain,
   ensureRailwayVolume,
-  fetchRailwayBucketCredentials,
-  fetchRailwayDeploymentStatus,
-  fetchRailwayProjectBuckets,
   fetchRailwayProjectByName,
-  fetchRailwayProjectEnvironments,
-  fetchRailwayProjectVolumes,
-  fetchRailwayServiceGitHubConnectionStatus,
-  fetchRailwayServiceInstance,
-  fetchRailwayServiceVariables,
-  fetchRailwayWorkspaces,
   RAILWAY_API_URL,
   RAILWAY_ARCHIVE_SERVICE,
   RAILWAY_DATABASE_SERVICE,
@@ -183,21 +143,12 @@ export {
   type RailwayNamedResource,
   type RailwayProjectSummary,
   type RailwayServiceInstanceInfo,
-  type RailwayServiceInstanceUpdateInput,
-  railwayArchiveDriver,
-  railwayInfrastructureResourceDriver,
-  renameRailwayEnvironment,
-  renameRailwayService,
-  renameRailwayVolume,
-  scheduleRailwayProjectDelete,
-  sendRailwayGraphql,
-  stopRailwayDeployment,
-  updateRailwayServiceInstance,
-  upsertRailwayServiceVariables,
+  railwayArchiveHostingServices,
+  railwayGraphqlErrorCode,
+  railwayInfrastructureResourceServices,
+  railwayOperations,
 } from './railway/index.ts';
 export {
-  deleteRenderResource,
-  fetchRenderOwners,
   RENDER_API_URL,
   RENDER_DATABASE_PLAN,
   RENDER_ENDED_DEPLOY_STATUSES,
@@ -207,15 +158,13 @@ export {
   RENDER_SERVICE_PLAN,
   type RenderPlanId,
   type RenderPlanTier,
-  type RenderRequestInit,
-  renderArchiveDriver,
-  renderInfrastructureResourceDriver,
+  renderArchiveHostingServices,
+  renderInfrastructureResourceServices,
+  renderOperations,
   renderPlanForMemoryMb,
-  sendRenderRequest,
 } from './render/index.ts';
 export {
   ensureResendDomain,
-  makeResendClient,
   RESEND_API_URL,
   type ResendDomain,
   resendOperations,
@@ -223,7 +172,6 @@ export {
 export {
   ensureVercelProject,
   fetchVercelCliToken,
-  makeVercelClient,
   VERCEL_API_URL,
   type VercelEnvironmentTarget,
   type VercelGitNamespace,

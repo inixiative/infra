@@ -10,5 +10,8 @@
         "noNonNullAssertion": "error"
       }
     }
+  },
+  "files": {
+    "includes": ["!**/dist", "!**/node_modules", "!.worktrees/**/*"]
   }
 }

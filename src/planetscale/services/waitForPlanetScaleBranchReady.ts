@@ -16,7 +16,7 @@ export const waitForPlanetScaleBranchReady = async (
     if (!branch) throw new ApiError('provider_not_found', 404);
     if (branch.ready) return branch;
     if (Date.now() + intervalMs > deadline || callOptions.signal?.aborted)
-      throw new ApiError('planetscale_branch_not_ready', 504);
+      throw new ApiError('provider_temporarily_unavailable', 502, null, 'branch not ready', 408);
     await pause(intervalMs);
   }
 };

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { makeBearerClient } from '../src/core/makeBearerClient.ts';
 import {
   ensureInfisicalFolder,
   ensureInfisicalProject,
@@ -10,9 +11,9 @@ import {
   ensureInfisicalSecretImport,
   ensureInfisicalVercelSync,
   fetchInfisicalCliToken,
+  INFISICAL_API_URL,
   infisicalOperations,
   infisicalProjectSlug,
-  makeInfisicalClient,
   renameInfisicalEnvironment,
 } from '../src/infisical/index.ts';
 import { stubSend } from './stubSend.ts';
@@ -33,7 +34,11 @@ const clientWith = (answer: Parameters<typeof stubSend>[0]) => {
   const stub = stubSend(answer);
   return {
     ...stub,
-    client: makeInfisicalClient(async () => 'synthetic-token', { send: stub.send }),
+    client: makeBearerClient({
+      baseUrl: INFISICAL_API_URL,
+      token: async () => 'synthetic-token',
+      send: stub.send,
+    }),
   };
 };
 const calls = (requests: { method: string; path: string }[]) =>

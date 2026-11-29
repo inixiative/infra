@@ -1,5 +1,4 @@
 export { fetchVercelCliToken } from './fetchVercelCliToken.ts';
-export { makeVercelClient } from './makeVercelClient.ts';
 export { ensureVercelProject } from './services/ensureVercelProject.ts';
 export { VERCEL_API_URL } from './vercelApiUrl.ts';
 export type { VercelEnvironmentTarget } from './vercelEnvironmentTarget.ts';

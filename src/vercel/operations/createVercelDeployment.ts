@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { readVercelError } from '../readVercelError.ts';
 import { vercelTeamQuery } from '../vercelTeamQuery.ts';
 
 export const createVercelDeployment = makeApiOperation({
   key: 'deployments.create',
   idempotent: false,
+  timeoutMs: slowRequestTimeoutMs,
   response: 'json',
   readError: readVercelError,
   meta: { name: 'Create a Vercel deployment from a Git commit', resourceKind: 'deployment' },

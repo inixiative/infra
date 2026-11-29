@@ -9,6 +9,6 @@ export const readPlanetScaleError = (body: unknown): ApiErrorReading => {
   if (!parsed.success) return null;
   const message = parsed.data.message.toLowerCase();
   if (message.includes('still initializing') || message.includes('not ready'))
-    return { code: 'planetscale_branch_not_ready', detail: parsed.data.message };
+    return { code: 'provider_temporarily_unavailable', detail: parsed.data.message };
   return { detail: parsed.data.message };
 };

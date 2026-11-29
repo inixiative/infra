@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { ensureResendDomain, makeResendClient, resendOperations } from '../src/resend/index.ts';
+import { makeBearerClient } from '../src/core/makeBearerClient.ts';
+import { ensureResendDomain, RESEND_API_URL, resendOperations } from '../src/resend/index.ts';
 import { stubSend } from './stubSend.ts';
 
 const domain = {
@@ -25,7 +26,7 @@ const listed = { ...domain, records: undefined };
 describe('resend', () => {
   it('registers a domain with the API key', async () => {
     const { requests, send } = stubSend(() => Response.json(domain));
-    const client = makeResendClient(async () => 're_key', { send });
+    const client = makeBearerClient({ baseUrl: RESEND_API_URL, token: async () => 're_key', send });
     expect(await resendOperations['domains.create'](client, { name: domain.name })).toEqual(domain);
     expect(requests[0]).toMatchObject({
       method: 'POST',
@@ -41,7 +42,7 @@ describe('resend', () => {
     );
     expect(
       await ensureResendDomain(
-        makeResendClient(async () => 'k', { send }),
+        makeBearerClient({ baseUrl: RESEND_API_URL, token: async () => 'k', send }),
         { name: domain.name },
       ),
     ).toEqual(domain);
@@ -56,7 +57,7 @@ describe('resend', () => {
       request.method === 'GET' ? Response.json({ data: [] }) : Response.json(domain),
     );
     await ensureResendDomain(
-      makeResendClient(async () => 'k', { send }),
+      makeBearerClient({ baseUrl: RESEND_API_URL, token: async () => 'k', send }),
       { name: domain.name },
     );
     expect(requests.map((request) => request.method)).toEqual(['GET', 'POST']);
@@ -65,7 +66,7 @@ describe('resend', () => {
   it('asks Resend to check the records and keeps its message on failure', async () => {
     const ok = stubSend(() => Response.json({ object: 'domain', id: 'dom_1' }));
     await resendOperations['domains.verify'](
-      makeResendClient(async () => 'k', { send: ok.send }),
+      makeBearerClient({ baseUrl: RESEND_API_URL, token: async () => 'k', send: ok.send }),
       {
         domainId: 'dom_1',
       },
@@ -80,7 +81,7 @@ describe('resend', () => {
     );
     await expect(
       resendOperations['domains.read'](
-        makeResendClient(async () => 'k', { send: failed.send }),
+        makeBearerClient({ baseUrl: RESEND_API_URL, token: async () => 'k', send: failed.send }),
         {
           domainId: 'dom_1',
         },

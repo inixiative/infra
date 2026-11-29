@@ -1,0 +1,1 @@
+export const FLY_SUSPEND_MAX_MEMORY_MB = 2048;

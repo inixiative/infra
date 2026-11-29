@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  CLOUDFLARE_API_URL,
   cloudflareOperations,
   ensureCloudflarePagesProject,
-  makeCloudflareClient,
 } from '../src/cloudflare/index.ts';
+import { makeBearerClient } from '../src/core/makeBearerClient.ts';
 import { stubSend } from './stubSend.ts';
 
 const project = {
@@ -29,7 +30,7 @@ const createInput = {
 describe('cloudflare operations', () => {
   it('unwraps the result envelope', async () => {
     const { requests, send } = stubSend(() => envelope([{ id: 'acct', name: 'Inixiative' }]));
-    const client = makeCloudflareClient(async () => 'cf', { send });
+    const client = makeBearerClient({ baseUrl: CLOUDFLARE_API_URL, token: async () => 'cf', send });
     expect(await cloudflareOperations['accounts.list'](client, {})).toEqual([
       { id: 'acct', name: 'Inixiative' },
     ]);
@@ -46,7 +47,7 @@ describe('cloudflare operations', () => {
         errors: [{ code: 1000, message: 'Invalid API Token' }],
       }),
     );
-    const client = makeCloudflareClient(async () => 'cf', { send });
+    const client = makeBearerClient({ baseUrl: CLOUDFLARE_API_URL, token: async () => 'cf', send });
     await expect(cloudflareOperations['tokens.verify'](client, {})).rejects.toMatchObject({
       code: 'provider_failed',
       detail: 'Invalid API Token',
@@ -55,7 +56,7 @@ describe('cloudflare operations', () => {
 
   it('sets deployment environment variables per environment', async () => {
     const { requests, send } = stubSend(() => envelope(project));
-    const client = makeCloudflareClient(async () => 'cf', { send });
+    const client = makeBearerClient({ baseUrl: CLOUDFLARE_API_URL, token: async () => 'cf', send });
     await cloudflareOperations['pagesProjects.update'](client, {
       accountId: 'acct',
       projectName: 'app-superadmin',
@@ -80,7 +81,7 @@ describe('pagesProjects.read', () => {
     const { send } = stubSend(() => new Response(null, { status: 404 }));
     expect(
       await cloudflareOperations['pagesProjects.read'](
-        makeCloudflareClient(async () => 'cf', { send }),
+        makeBearerClient({ baseUrl: CLOUDFLARE_API_URL, token: async () => 'cf', send }),
         {
           accountId: 'acct',
           projectName: 'gone',
@@ -94,7 +95,7 @@ describe('ensureCloudflarePagesProject', () => {
   it('returns the project it finds', async () => {
     const { requests, send } = stubSend(() => envelope(project));
     await ensureCloudflarePagesProject(
-      makeCloudflareClient(async () => 'cf', { send }),
+      makeBearerClient({ baseUrl: CLOUDFLARE_API_URL, token: async () => 'cf', send }),
       createInput,
     );
     expect(requests.map((request) => request.method)).toEqual(['GET']);
@@ -108,7 +109,7 @@ describe('ensureCloudflarePagesProject', () => {
     );
     expect(
       await ensureCloudflarePagesProject(
-        makeCloudflareClient(async () => 'cf', { send }),
+        makeBearerClient({ baseUrl: CLOUDFLARE_API_URL, token: async () => 'cf', send }),
         createInput,
       ),
     ).toEqual(project);

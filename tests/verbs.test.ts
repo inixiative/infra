@@ -31,7 +31,7 @@ const ENTRYPOINTS = [
 
 const parseExportedSymbols = (source: string): string[] => {
   const names: string[] = [];
-  const blockPattern = /export\s*\{([^}]+)\}\s*from\s*['"][^'"]+['"]/g;
+  const blockPattern = /export\s*(?:type\s*)?\{([^}]+)\}\s*from\s*['"][^'"]+['"]/g;
   for (const match of source.matchAll(blockPattern)) {
     const body = match[1] ?? '';
     for (const rawEntry of body.split(',')) {
@@ -88,7 +88,7 @@ describe('verbs and vocabulary', () => {
         documentedSymbols.add(tableMatch[1]);
         continue;
       }
-      if (/^(Constants and registries|Drivers and constants|Constants):/.test(line)) {
+      if (/^(Constants and registries|Services and constants|Constants):/.test(line)) {
         inConstantsList = true;
       } else if (line.trim() === '') {
         inConstantsList = false;
@@ -128,17 +128,44 @@ describe('verbs and vocabulary', () => {
     expect(hits).toEqual([]);
   });
 
-  test('provider registry matches implemented infrastructure resource and archive drivers', () => {
+  test('every implemented provider has infrastructure resource services, and every archive host has archive hosting services', () => {
     for (const provider of rootApi.IMPLEMENTED_INFRA_PROVIDERS) {
       expect(rootApi.INFRA_PROVIDERS[provider].implemented).toBe(true);
-      expect(rootApi.infrastructureResourceDriverForProvider(provider).provider).toBe(provider);
+      expect(rootApi.INFRA_PROVIDERS[provider].supportsInfrastructureResourceServices).toBe(true);
     }
+    expect(Object.keys(rootApi.infrastructureResourceServicesByProvider).sort()).toEqual(
+      [...rootApi.IMPLEMENTED_INFRA_PROVIDERS].sort(),
+    );
     for (const provider of rootApi.PLANNED_INFRA_PROVIDERS) {
       expect(rootApi.INFRA_PROVIDERS[provider].implemented).toBe(false);
     }
     for (const provider of rootApi.ARCHIVE_HOSTING_PROVIDERS) {
       expect(rootApi.INFRA_PROVIDERS[provider].supportsArchiveHosting).toBe(true);
-      expect(rootApi.archiveHostingDriverForProvider(provider).provider).toBe(provider);
     }
+    expect(Object.keys(rootApi.archiveHostingServicesByProvider).sort()).toEqual(
+      [...rootApi.ARCHIVE_HOSTING_PROVIDERS].sort(),
+    );
+  });
+
+  test('the word "driver" appears nowhere in src/, README.md or docs/VERBS.md', () => {
+    const filesToCheck = [...walkFiles(join(ROOT, 'src')), 'README.md', 'docs/VERBS.md'];
+    const hits = filesToCheck.filter((relPath) =>
+      /driver/i.test(readFileSync(join(ROOT, relPath), 'utf8')),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  test('every src file outside lifecycle/ has one named export, except barrels and contract files', () => {
+    const exempt = (relPath: string) =>
+      relPath.endsWith('index.ts') ||
+      /contracts\.ts$/i.test(relPath) ||
+      relPath.startsWith('src/lifecycle/');
+    const offenders = walkFiles(join(ROOT, 'src'))
+      .filter((relPath) => !exempt(relPath))
+      .filter(
+        (relPath) =>
+          (readFileSync(join(ROOT, relPath), 'utf8').match(/^export /gm) ?? []).length !== 1,
+      );
+    expect(offenders).toEqual([]);
   });
 });

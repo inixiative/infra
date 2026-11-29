@@ -3,10 +3,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ApiError } from '@inixiative/api-client';
+import { makeBearerClient } from '../src/core/makeBearerClient.ts';
 import {
   ensureVercelProject,
   fetchVercelCliToken,
-  makeVercelClient,
+  VERCEL_API_URL,
   vercelOperations,
 } from '../src/vercel/index.ts';
 import { stubSend } from './stubSend.ts';
@@ -21,7 +22,11 @@ describe('vercel operations', () => {
         pagination: {},
       }),
     );
-    const client = makeVercelClient(async () => 'vercel-token', { send });
+    const client = makeBearerClient({
+      baseUrl: VERCEL_API_URL,
+      token: async () => 'vercel-token',
+      send,
+    });
     const teams = await vercelOperations['teams.list'](client, {});
     expect(teams).toEqual([
       { id: 'team_VfGT4zKDWwDO4tvmh2grYECc', name: 'inixiative', slug: 'inixiative' },
@@ -32,7 +37,11 @@ describe('vercel operations', () => {
 
   it('scopes a project read to the team', async () => {
     const { requests, send } = stubSend(() => Response.json(project));
-    const client = makeVercelClient(async () => 'from-source', { send });
+    const client = makeBearerClient({
+      baseUrl: VERCEL_API_URL,
+      token: async () => 'from-source',
+      send,
+    });
     expect(
       await vercelOperations['projects.read'](client, { idOrName: 'app-web', teamId: 'team' }),
     ).toEqual(project);
@@ -45,7 +54,7 @@ describe('vercel operations', () => {
     const { send } = stubSend(() => new Response(null, { status: 404 }));
     expect(
       await vercelOperations['projects.read'](
-        makeVercelClient(async () => 't', { send }),
+        makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send }),
         {
           idOrName: 'gone',
         },
@@ -55,7 +64,7 @@ describe('vercel operations', () => {
 
   it('connects a GitHub repository to a project', async () => {
     const { requests, send } = stubSend(() => Response.json(project));
-    const client = makeVercelClient(async () => 't', { send });
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
     await vercelOperations['projects.link'](client, {
       idOrName: 'prj_1',
       teamId: 'team',
@@ -71,7 +80,7 @@ describe('vercel operations', () => {
 
   it('upserts an environment variable when asked', async () => {
     const { requests, send } = stubSend(() => new Response(null, { status: 201 }));
-    const client = makeVercelClient(async () => 't', { send });
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
     await vercelOperations['envVars.create'](client, {
       idOrName: 'prj_1',
       upsert: true,
@@ -94,7 +103,7 @@ describe('vercel operations', () => {
     const { requests, send } = stubSend(() =>
       Response.json({ id: 'dpl_1', url: 'app.vercel.app' }),
     );
-    const client = makeVercelClient(async () => 't', { send });
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
     const deployment = await vercelOperations['deployments.create'](client, {
       name: 'app-web',
       project: 'prj_1',
@@ -114,7 +123,7 @@ describe('vercel operations', () => {
     );
     await expect(
       vercelOperations['customEnvironments.create'](
-        makeVercelClient(async () => 't', { send }),
+        makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send }),
         {
           idOrName: 'prj_1',
           slug: 'staging',
@@ -127,7 +136,7 @@ describe('vercel operations', () => {
     const link = (error: Record<string, string>) => {
       const { send } = stubSend(() => Response.json({ error }, { status: 400 }));
       return vercelOperations['projects.link'](
-        makeVercelClient(async () => 't', { send }),
+        makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send }),
         {
           idOrName: 'prj_1',
           type: 'github',
@@ -156,7 +165,7 @@ describe('vercel operations', () => {
 
   it('refuses bad input before sending', async () => {
     const { requests, send } = stubSend(() => Response.json(project));
-    const client = makeVercelClient(async () => 't', { send });
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
     await expect(
       vercelOperations['projects.link'](client, {
         idOrName: 'p',
@@ -171,7 +180,7 @@ describe('vercel operations', () => {
 describe('ensureVercelProject', () => {
   it('returns the project it finds', async () => {
     const { requests, send } = stubSend(() => Response.json(project));
-    const client = makeVercelClient(async () => 't', { send });
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
     expect(await ensureVercelProject(client, { name: 'app-web', teamId: 'team' })).toEqual(project);
     expect(requests.map((request) => request.method)).toEqual(['GET']);
   });
@@ -182,7 +191,7 @@ describe('ensureVercelProject', () => {
         ? Response.json({ error: 'not found' }, { status: 404 })
         : Response.json(project),
     );
-    const client = makeVercelClient(async () => 't', { send });
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
     expect(await ensureVercelProject(client, { name: 'app-web', teamId: 'team' })).toEqual(project);
     expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
       'GET /v9/projects/app-web',
@@ -195,7 +204,7 @@ describe('ensureVercelProject', () => {
     const { requests, send } = stubSend(() =>
       Response.json({ error: { message: 'down' } }, { status: 500 }),
     );
-    const client = makeVercelClient(async () => 't', { send });
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
     await expect(ensureVercelProject(client, { name: 'app-web' })).rejects.toBeInstanceOf(ApiError);
     expect(requests).toHaveLength(1);
   });

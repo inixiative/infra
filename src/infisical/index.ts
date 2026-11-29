@@ -10,7 +10,6 @@ export { infisicalProjectSlug } from './infisicalProjectSlug.ts';
 export type { InfisicalRailwaySync } from './infisicalRailwaySync.ts';
 export type { InfisicalSecretImport } from './infisicalSecretImport.ts';
 export type { InfisicalVercelSync } from './infisicalVercelSync.ts';
-export { makeInfisicalClient } from './makeInfisicalClient.ts';
 export { ensureInfisicalFolder } from './services/ensureInfisicalFolder.ts';
 export { ensureInfisicalProject } from './services/ensureInfisicalProject.ts';
 export { ensureInfisicalRailwayConnection } from './services/ensureInfisicalRailwayConnection.ts';
