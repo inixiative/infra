@@ -7,6 +7,7 @@ export const setInfisicalSecrets = makeApiOperation({
   idempotent: true,
   response: 'empty',
   readError: readInfisicalError,
+  sensitiveValues: ({ secrets }) => secrets.map(({ secretValue }) => secretValue),
   meta: { name: 'Create or update Infisical secrets in one path', resourceKind: 'secret' },
   input: z.object({
     projectId: z.string().min(1),
