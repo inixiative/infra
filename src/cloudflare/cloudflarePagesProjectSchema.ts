@@ -17,4 +17,3 @@ export const cloudflarePagesProjectSchema = z.object({
     })
     .nullish(),
 });
-export type CloudflarePagesProject = z.infer<typeof cloudflarePagesProjectSchema>;

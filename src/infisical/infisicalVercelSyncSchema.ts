@@ -1,11 +1,7 @@
 import { z } from 'zod';
+import { infisicalSecretSyncSchema } from './infisicalSecretSyncSchema.ts';
 
-export const infisicalVercelSyncSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  environment: z.object({ slug: z.string() }).nullish(),
-  folder: z.object({ path: z.string() }).nullish(),
-  syncOptions: z.object({ disableSecretDeletion: z.boolean().optional() }).nullish(),
+export const infisicalVercelSyncSchema = infisicalSecretSyncSchema.extend({
   destinationConfig: z
     .object({
       app: z.string().optional(),
@@ -15,4 +11,3 @@ export const infisicalVercelSyncSchema = z.object({
     })
     .nullish(),
 });
-export type InfisicalVercelSync = z.infer<typeof infisicalVercelSyncSchema>;

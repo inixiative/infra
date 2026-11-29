@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { planetscaleDatabaseSchema } from '../planetscaleDatabaseSchema.ts';
+import { readPlanetScaleError } from '../readPlanetScaleError.ts';
 
 export const updatePlanetScaleDatabase = makeApiOperation({
   key: 'databases.update',
   idempotent: true,
   response: 'json',
+  readError: readPlanetScaleError,
   meta: { name: 'Update a PlanetScale database’s settings', resourceKind: 'database' },
   input: z.object({
     organization: z.string().min(1),

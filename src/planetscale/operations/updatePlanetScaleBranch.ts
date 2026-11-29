@@ -2,11 +2,13 @@ import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { planetscaleBranchParams } from '../planetscaleBranchParams.ts';
 import { planetscaleBranchSchema } from '../planetscaleBranchSchema.ts';
+import { readPlanetScaleError } from '../readPlanetScaleError.ts';
 
 export const updatePlanetScaleBranch = makeApiOperation({
   key: 'branches.update',
   idempotent: true,
   response: 'json',
+  readError: readPlanetScaleError,
   meta: {
     name: 'Rename a PlanetScale branch or set its deletion protection',
     resourceKind: 'branch',

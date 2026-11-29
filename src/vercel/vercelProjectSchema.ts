@@ -6,4 +6,3 @@ export const vercelProjectSchema = z.object({
   framework: z.string().nullish(),
   rootDirectory: z.string().nullish(),
 });
-export type VercelProject = z.infer<typeof vercelProjectSchema>;

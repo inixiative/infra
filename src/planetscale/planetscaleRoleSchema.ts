@@ -8,4 +8,3 @@ export const planetscaleRoleSchema = z.object({
   access_host_url: z.string(),
   database_name: z.string().nullish(),
 });
-export type PlanetScaleRole = z.infer<typeof planetscaleRoleSchema>;

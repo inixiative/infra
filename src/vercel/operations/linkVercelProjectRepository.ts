@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { readVercelRepositoryLinkError } from '../readVercelRepositoryLinkError.ts';
 import { vercelProjectSchema } from '../vercelProjectSchema.ts';
 import { vercelTeamQuery } from '../vercelTeamQuery.ts';
 
@@ -8,6 +9,7 @@ export const linkVercelProjectRepository = makeApiOperation({
   key: 'projects.link',
   idempotent: true,
   response: 'json',
+  readError: readVercelRepositoryLinkError,
   meta: { name: 'Connect a Git repository to a Vercel project', resourceKind: 'project' },
   input: z.object({
     idOrName: z.string().min(1),

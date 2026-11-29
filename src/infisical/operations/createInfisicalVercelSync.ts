@@ -2,11 +2,13 @@ import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { infisicalSyncOptionsSchema } from '../infisicalSyncOptionsSchema.ts';
 import { infisicalVercelSyncSchema } from '../infisicalVercelSyncSchema.ts';
+import { readInfisicalError } from '../readInfisicalError.ts';
 
 export const createInfisicalVercelSync = makeApiOperation({
   key: 'vercelSyncs.create',
   idempotent: false,
   response: 'json',
+  readError: readInfisicalError,
   meta: {
     name: 'Sync an Infisical path to a Vercel project environment',
     resourceKind: 'vercelSync',

@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { infisicalAppConnectionSchema } from '../infisicalAppConnectionSchema.ts';
+import { readInfisicalError } from '../readInfisicalError.ts';
 
 export const createInfisicalRailwayConnection = makeApiOperation({
   key: 'railwayConnections.create',
   idempotent: false,
   response: 'json',
+  readError: readInfisicalError,
   meta: {
     name: 'Connect Infisical to Railway with an API token',
     resourceKind: 'railwayConnection',

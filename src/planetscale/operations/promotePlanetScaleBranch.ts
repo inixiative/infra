@@ -2,11 +2,13 @@ import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { planetscaleBranchParams } from '../planetscaleBranchParams.ts';
 import { planetscaleBranchSchema } from '../planetscaleBranchSchema.ts';
+import { readPlanetScaleError } from '../readPlanetScaleError.ts';
 
 export const promotePlanetScaleBranch = makeApiOperation({
   key: 'branches.promote',
   idempotent: false,
   response: 'json',
+  readError: readPlanetScaleError,
   meta: { name: 'Promote a PlanetScale branch to production', resourceKind: 'branch' },
   input: z.object({
     ...planetscaleBranchParams,

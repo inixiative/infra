@@ -1,12 +1,14 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
-import { vercelEnvironmentTarget } from '../vercelEnvironmentTarget.ts';
+import { readVercelError } from '../readVercelError.ts';
+import { vercelEnvironmentTargetSchema } from '../vercelEnvironmentTargetSchema.ts';
 import { vercelTeamQuery } from '../vercelTeamQuery.ts';
 
 export const createVercelEnvVar = makeApiOperation({
   key: 'envVars.create',
   idempotent: false,
   response: 'empty',
+  readError: readVercelError,
   meta: { name: 'Create a Vercel environment variable', resourceKind: 'envVar' },
   input: z.object({
     idOrName: z.string().min(1),
@@ -15,7 +17,7 @@ export const createVercelEnvVar = makeApiOperation({
     key: z.string().min(1),
     value: z.string(),
     type: z.enum(['encrypted', 'plain', 'sensitive']),
-    target: z.array(vercelEnvironmentTarget).min(1),
+    target: z.array(vercelEnvironmentTargetSchema).min(1),
     gitBranch: z.string().max(250).optional(),
   }),
   toRequest: ({ idOrName, teamId, upsert, ...envVar }) => ({

@@ -2,11 +2,13 @@ import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { planetscaleBranchParams } from '../planetscaleBranchParams.ts';
 import { planetscalePasswordSchema } from '../planetscalePasswordSchema.ts';
+import { readPlanetScaleError } from '../readPlanetScaleError.ts';
 
 export const createPlanetScalePassword = makeApiOperation({
   key: 'passwords.create',
   idempotent: false,
   response: 'json',
+  readError: readPlanetScaleError,
   meta: { name: 'Create a password on a PlanetScale MySQL branch', resourceKind: 'password' },
   input: z.object({
     ...planetscaleBranchParams,

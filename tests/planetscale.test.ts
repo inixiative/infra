@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  createPlanetScaleRoleWhenBranchReady,
+  ensurePlanetScaleBranch,
   ensurePlanetScaleDatabase,
+  fetchPlanetScaleEnabledRegions,
   makePlanetScaleClient,
   planetscaleOperations,
   planetscaleRoleConnectionUrl,
@@ -34,7 +37,10 @@ const database = {
 describe('planetscale client', () => {
   it('sends a service token as `<id>:<token>`', async () => {
     const { requests, send } = stubSend(() => Response.json(stagingBranch));
-    const client = makePlanetScaleClient({ serviceTokenId: 'token-id', token: 'secret', send });
+    const client = makePlanetScaleClient(async () => 'secret', {
+      serviceTokenId: 'token-id',
+      send,
+    });
     await planetscaleOperations['branches.read'](client, {
       organization: 'inixiative',
       database: 'template',
@@ -48,10 +54,10 @@ describe('planetscale client', () => {
 
   it('sends a CLI login as a bearer token', async () => {
     const { requests, send } = stubSend(() => Response.json({ data: [{ name: 'inixiative' }] }));
-    const client = makePlanetScaleClient({ tokenSource: async () => 'login', send });
-    expect(await planetscaleOperations['organizations.list'](client, {})).toEqual([
-      { name: 'inixiative' },
-    ]);
+    const client = makePlanetScaleClient(async () => 'login', { send });
+    expect(await planetscaleOperations['organizations.list'](client, {})).toEqual({
+      data: [{ name: 'inixiative' }],
+    });
     expect(requests[0]?.headers.get('Authorization')).toBe('Bearer login');
   });
 });
@@ -59,18 +65,29 @@ describe('planetscale client', () => {
 describe('planetscale operations', () => {
   const client = (answer: Parameters<typeof stubSend>[0]) => {
     const stub = stubSend(answer);
-    return { ...stub, client: makePlanetScaleClient({ token: 't', send: stub.send }) };
+    return { ...stub, client: makePlanetScaleClient(async () => 't', { send: stub.send }) };
   };
 
-  it('lists regions for an organization', async () => {
-    const { requests, client: api } = client(() =>
-      Response.json({ data: [{ slug: 'us-east', display_name: 'AWS us-east-1', enabled: true }] }),
+  it('lists every enabled region, walking the pages', async () => {
+    const region = (slug: string, enabled = true) => ({ slug, display_name: slug, enabled });
+    const { requests, client: api } = client((request) =>
+      request.query.get('page') === '1'
+        ? Response.json({
+            data: [
+              region('us-east'),
+              region('eu-west', false),
+              ...Array.from({ length: 23 }, (_, index) => region(`r${index}`, false)),
+            ],
+            next_page: 2,
+          })
+        : Response.json({ data: [region('ap-south')], next_page: null }),
     );
-    const regions = await planetscaleOperations['regions.list'](api, {
-      organization: 'inixiative',
-    });
-    expect(regions[0]?.slug).toBe('us-east');
-    expect(requests[0]?.path).toBe('/v1/organizations/inixiative/regions');
+    const regions = await fetchPlanetScaleEnabledRegions(api, { organization: 'inixiative' });
+    expect(regions.map((each) => each.slug)).toEqual(['us-east', 'ap-south']);
+    expect(requests.map((request) => request.query.toString())).toEqual([
+      'page=1&per_page=25',
+      'page=2&per_page=25',
+    ]);
   });
 
   it('creates a branch from its parent', async () => {
@@ -107,7 +124,7 @@ describe('planetscale operations', () => {
         username: 'app-production-init.xxgulnedgfkc',
         password: 'pscale_pw_synthetic',
         access_host_url: 'aws.connect.psdb.cloud',
-        database_name: 'postgres',
+        database_name: 'template',
       }),
     );
     const role = await planetscaleOperations['roles.create'](api, {
@@ -115,7 +132,6 @@ describe('planetscale operations', () => {
       database: 'template',
       branch: 'prod',
       name: 'app-production-init',
-      inheritedRoles: ['postgres'],
     });
     expect(requests[0]?.body).toEqual({
       name: 'app-production-init',
@@ -124,6 +140,36 @@ describe('planetscale operations', () => {
     expect(planetscaleRoleConnectionUrl(role)).toBe(
       'postgresql://app-production-init.xxgulnedgfkc:pscale_pw_synthetic@aws.connect.psdb.cloud:5432/postgres',
     );
+  });
+
+  it('names a branch that is still starting with its own code', async () => {
+    const { client: api } = client(() =>
+      Response.json(
+        { code: 'unprocessable', message: 'Cluster is not ready yet' },
+        { status: 422 },
+      ),
+    );
+    await expect(
+      planetscaleOperations['branches.update'](api, {
+        organization: 'inixiative',
+        database: 'template',
+        branch: 'main',
+        newName: 'prod',
+      }),
+    ).rejects.toMatchObject({
+      code: 'planetscale_branch_not_ready',
+      detail: 'Cluster is not ready yet',
+      providerStatus: 422,
+    });
+  });
+
+  it("keeps PlanetScale's message on any other failure", async () => {
+    const { client: api } = client(() =>
+      Response.json({ code: 'forbidden', message: 'missing access' }, { status: 403 }),
+    );
+    await expect(
+      planetscaleOperations['databases.list'](api, { organization: 'inixiative' }),
+    ).rejects.toMatchObject({ code: 'provider_access_denied', detail: 'missing access' });
   });
 
   it('creates a service token', async () => {
@@ -138,8 +184,17 @@ describe('planetscale operations', () => {
 });
 
 describe('planetscale services', () => {
+  const api = (answer: Parameters<typeof stubSend>[0]) => {
+    const stub = stubSend(answer);
+    return { ...stub, client: makePlanetScaleClient(async () => 't', { send: stub.send }) };
+  };
+  const calls = (requests: { method: string; path: string }[]) =>
+    requests.map(
+      (request) =>
+        `${request.method} ${request.path.replace('/v1/organizations/inixiative/databases/template', '')}`,
+    );
+
   it('reads a database that exists and creates one that does not', async () => {
-    const found = stubSend(() => Response.json(database));
     const input = {
       organization: 'inixiative',
       name: 'template',
@@ -148,16 +203,16 @@ describe('planetscale services', () => {
       kind: 'postgresql' as const,
       replicas: 0,
     };
-    await ensurePlanetScaleDatabase(makePlanetScaleClient({ token: 't', send: found.send }), input);
+    const found = api(() => Response.json(database));
+    await ensurePlanetScaleDatabase(found.client, input);
     expect(found.requests.map((request) => request.method)).toEqual(['GET']);
 
-    const missing = stubSend((request) =>
-      request.method === 'GET' ? new Response(null, { status: 404 }) : Response.json(database),
+    const missing = api((request) =>
+      request.method === 'GET'
+        ? Response.json({ code: 'not_found', message: 'Not Found' }, { status: 404 })
+        : Response.json(database),
     );
-    await ensurePlanetScaleDatabase(
-      makePlanetScaleClient({ token: 't', send: missing.send }),
-      input,
-    );
+    await ensurePlanetScaleDatabase(missing.client, input);
     expect(missing.requests[1]?.body).toEqual({
       name: 'template',
       region: 'us-east',
@@ -169,12 +224,12 @@ describe('planetscale services', () => {
 
   it('waits until a branch is ready', async () => {
     let reads = 0;
-    const { send } = stubSend(() => {
+    const { client } = api(() => {
       reads += 1;
       return Response.json({ ...stagingBranch, ready: reads >= 3 });
     });
     const branch = await waitForPlanetScaleBranchReady(
-      makePlanetScaleClient({ token: 't', send }),
+      client,
       { organization: 'inixiative', database: 'template', branch: 'staging' },
       { intervalMs: 1 },
     );
@@ -183,37 +238,71 @@ describe('planetscale services', () => {
   });
 
   it('gives up waiting after the wait it was given', async () => {
-    const { send } = stubSend(() => Response.json({ ...stagingBranch, ready: false }));
+    const { client } = api(() => Response.json({ ...stagingBranch, ready: false }));
     await expect(
       waitForPlanetScaleBranchReady(
-        makePlanetScaleClient({ token: 't', send }),
+        client,
         { organization: 'inixiative', database: 'template', branch: 'staging' },
         { intervalMs: 5, waitMs: 1 },
       ),
-    ).rejects.toMatchObject({ code: 'provider_timed_out' });
+    ).rejects.toMatchObject({ code: 'planetscale_branch_not_ready' });
   });
 
-  it('renames a branch once, and not again when the new name already exists', async () => {
-    const renamed = stubSend((request) =>
-      request.method === 'GET'
-        ? new Response(null, { status: 404 })
-        : Response.json({ ...stagingBranch, name: 'prod' }),
-    );
+  it('renames a branch once it is ready, and not again when the new name already exists', async () => {
     const input = {
       organization: 'inixiative',
       database: 'template',
       branch: 'main',
       newName: 'prod',
     };
-    await renamePlanetScaleBranch(makePlanetScaleClient({ token: 't', send: renamed.send }), input);
-    expect(renamed.requests.map((request) => `${request.method} ${request.path}`)).toEqual([
-      'GET /v1/organizations/inixiative/databases/template/branches/prod',
-      'PATCH /v1/organizations/inixiative/databases/template/branches/main',
+    const renamed = api((request) => {
+      if (request.path.endsWith('/branches/prod'))
+        return Response.json({ error: 'not found' }, { status: 404 });
+      return Response.json({ ...stagingBranch, name: 'main' });
+    });
+    await renamePlanetScaleBranch(renamed.client, input, { intervalMs: 1 });
+    expect(calls(renamed.requests)).toEqual([
+      'GET /branches/prod',
+      'GET /branches/main',
+      'PATCH /branches/main',
     ]);
-    expect(renamed.requests[1]?.body).toEqual({ new_name: 'prod' });
+    expect(renamed.requests[2]?.body).toEqual({ new_name: 'prod' });
 
-    const already = stubSend(() => Response.json({ ...stagingBranch, name: 'prod' }));
-    await renamePlanetScaleBranch(makePlanetScaleClient({ token: 't', send: already.send }), input);
+    const already = api(() => Response.json({ ...stagingBranch, name: 'prod' }));
+    await renamePlanetScaleBranch(already.client, input);
     expect(already.requests.map((request) => request.method)).toEqual(['GET']);
+  });
+
+  it('creates a branch after its parent is ready', async () => {
+    const { requests, client } = api((request) =>
+      request.path.endsWith('/branches/staging') && request.method === 'GET'
+        ? Response.json({ error: 'not found' }, { status: 404 })
+        : Response.json(stagingBranch),
+    );
+    await ensurePlanetScaleBranch(
+      client,
+      { organization: 'inixiative', database: 'template', name: 'staging', parentBranch: 'prod' },
+      { intervalMs: 1 },
+    );
+    expect(calls(requests)).toEqual([
+      'GET /branches/staging',
+      'GET /branches/prod',
+      'POST /branches',
+    ]);
+  });
+
+  it('creates a role after its branch is ready', async () => {
+    const { requests, client } = api((request) =>
+      request.method === 'GET'
+        ? Response.json(stagingBranch)
+        : Response.json({ id: 'r', name: 'n', username: 'u', password: 'p', access_host_url: 'h' }),
+    );
+    await createPlanetScaleRoleWhenBranchReady(
+      client,
+      { organization: 'inixiative', database: 'template', branch: 'staging', name: 'n' },
+      { intervalMs: 1 },
+    );
+    expect(calls(requests)).toEqual(['GET /branches/staging', 'POST /branches/staging/roles']);
+    expect(requests[1]?.body).toEqual({ name: 'n', inherited_roles: ['postgres'] });
   });
 });

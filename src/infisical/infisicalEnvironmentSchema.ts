@@ -5,4 +5,3 @@ export const infisicalEnvironmentSchema = z.object({
   name: z.string(),
   slug: z.string(),
 });
-export type InfisicalEnvironment = z.infer<typeof infisicalEnvironmentSchema>;

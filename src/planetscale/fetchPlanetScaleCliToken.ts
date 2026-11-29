@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { ApiError } from '@inixiative/api-client';
-import { runCliCommand } from '../providerClient/runCliCommand.ts';
+import { runCliCommand } from '../cli/runCliCommand.ts';
 
 const readMacKeychainToken = async () => {
   if (platform() !== 'darwin') return '';

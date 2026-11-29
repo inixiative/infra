@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { z } from 'zod';
+import type { vercelEnvironmentTargetSchema } from './vercelEnvironmentTargetSchema.ts';
 
-export const vercelEnvironmentTarget = z.enum(['production', 'preview', 'development']);
-export type VercelEnvironmentTarget = z.infer<typeof vercelEnvironmentTarget>;
+export type VercelEnvironmentTarget = z.infer<typeof vercelEnvironmentTargetSchema>;

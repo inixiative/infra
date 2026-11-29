@@ -7,4 +7,3 @@ export const vercelGitNamespaceSchema = z.object({
   provider: z.string(),
   ownerType: z.string(),
 });
-export type VercelGitNamespace = z.infer<typeof vercelGitNamespaceSchema>;

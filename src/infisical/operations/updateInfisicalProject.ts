@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { infisicalProjectSchema } from '../infisicalProjectSchema.ts';
+import { readInfisicalError } from '../readInfisicalError.ts';
 
 export const updateInfisicalProject = makeApiOperation({
   key: 'projects.update',
   idempotent: true,
   response: 'json',
+  readError: readInfisicalError,
   meta: { name: 'Update an Infisical project', resourceKind: 'project' },
   input: z.object({
     projectId: z.string().min(1),

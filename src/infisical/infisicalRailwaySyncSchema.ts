@@ -1,11 +1,7 @@
 import { z } from 'zod';
+import { infisicalSecretSyncSchema } from './infisicalSecretSyncSchema.ts';
 
-export const infisicalRailwaySyncSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  environment: z.object({ slug: z.string() }).nullish(),
-  folder: z.object({ path: z.string() }).nullish(),
-  syncOptions: z.object({ disableSecretDeletion: z.boolean().optional() }).nullish(),
+export const infisicalRailwaySyncSchema = infisicalSecretSyncSchema.extend({
   destinationConfig: z
     .object({
       projectId: z.string().optional(),
@@ -14,4 +10,3 @@ export const infisicalRailwaySyncSchema = z.object({
     })
     .nullish(),
 });
-export type InfisicalRailwaySync = z.infer<typeof infisicalRailwaySyncSchema>;

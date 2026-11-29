@@ -1,10 +1,12 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { readInfisicalError } from '../readInfisicalError.ts';
 
 export const setInfisicalSecrets = makeApiOperation({
   key: 'secrets.set',
   idempotent: true,
   response: 'empty',
+  readError: readInfisicalError,
   meta: { name: 'Create or update Infisical secrets in one path', resourceKind: 'secret' },
   input: z.object({
     projectId: z.string().min(1),

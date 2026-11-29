@@ -11,4 +11,3 @@ export const planetscaleBranchSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 });
-export type PlanetScaleBranch = z.infer<typeof planetscaleBranchSchema>;

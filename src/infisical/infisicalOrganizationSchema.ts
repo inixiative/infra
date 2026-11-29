@@ -5,4 +5,3 @@ export const infisicalOrganizationSchema = z.object({
   name: z.string(),
   slug: z.string(),
 });
-export type InfisicalOrganization = z.infer<typeof infisicalOrganizationSchema>;

@@ -2,12 +2,14 @@ import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { cloudflarePagesEnvVarsSchema } from '../cloudflarePagesEnvVarsSchema.ts';
 import { cloudflarePagesProjectSchema } from '../cloudflarePagesProjectSchema.ts';
+import { readCloudflareError } from '../readCloudflareError.ts';
 import { readCloudflareResult } from '../readCloudflareResult.ts';
 
 export const updateCloudflarePagesProject = makeApiOperation({
   key: 'pagesProjects.update',
   idempotent: true,
   response: 'json',
+  readError: readCloudflareError,
   meta: { name: 'Update a Cloudflare Pages project', resourceKind: 'pagesProject' },
   input: z.object({
     accountId: z.string().min(1),

@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { planetscaleDatabaseSchema } from '../planetscaleDatabaseSchema.ts';
+import { readPlanetScaleError } from '../readPlanetScaleError.ts';
 
 export const createPlanetScaleDatabase = makeApiOperation({
   key: 'databases.create',
   idempotent: false,
   response: 'json',
+  readError: readPlanetScaleError,
   meta: { name: 'Create a PlanetScale database', resourceKind: 'database' },
   input: z.object({
     organization: z.string().min(1),

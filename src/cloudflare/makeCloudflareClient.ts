@@ -1,6 +1,8 @@
-import { makeBearerProviderClient } from '../providerClient/makeBearerProviderClient.ts';
-import type { ProviderClientOptions } from '../providerClient/providerClientOptions.ts';
+import type { ApiClient, ApiSend } from '@inixiative/api-client';
+import { type ApiTokenSource, bearerAuth } from '@inixiative/api-client/operation';
 import { CLOUDFLARE_API_URL } from './cloudflareApiUrl.ts';
 
-export const makeCloudflareClient = (options: ProviderClientOptions) =>
-  makeBearerProviderClient(CLOUDFLARE_API_URL, options);
+export const makeCloudflareClient = (
+  tokenSource: ApiTokenSource,
+  { send, baseUrl = CLOUDFLARE_API_URL }: { send?: ApiSend; baseUrl?: string } = {},
+): ApiClient => ({ baseUrl, auth: bearerAuth(tokenSource), send });

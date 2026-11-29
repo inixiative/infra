@@ -1,12 +1,14 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { cloudflarePagesProjectSchema } from '../cloudflarePagesProjectSchema.ts';
+import { readCloudflareError } from '../readCloudflareError.ts';
 import { readCloudflareResult } from '../readCloudflareResult.ts';
 
 export const createCloudflarePagesProject = makeApiOperation({
   key: 'pagesProjects.create',
   idempotent: false,
   response: 'json',
+  readError: readCloudflareError,
   meta: {
     name: 'Create a Cloudflare Pages project from a GitHub repository',
     resourceKind: 'pagesProject',

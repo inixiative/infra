@@ -31,7 +31,10 @@ const project = {
 
 const clientWith = (answer: Parameters<typeof stubSend>[0]) => {
   const stub = stubSend(answer);
-  return { ...stub, client: makeInfisicalClient({ token: 'synthetic-token', send: stub.send }) };
+  return {
+    ...stub,
+    client: makeInfisicalClient(async () => 'synthetic-token', { send: stub.send }),
+  };
 };
 const calls = (requests: { method: string; path: string }[]) =>
   requests.map((request) => `${request.method} ${request.path}`);
@@ -83,6 +86,29 @@ describe('infisical operations', () => {
   });
 });
 
+describe('infisical errors', () => {
+  it("keeps Infisical's message on a failed answer", async () => {
+    const { client } = clientWith(() =>
+      Response.json(
+        { statusCode: 400, message: 'Folder already exists', error: 'Bad Request' },
+        { status: 400 },
+      ),
+    );
+    await expect(
+      infisicalOperations['folders.create'](client, {
+        projectId: project.id,
+        environment: 'prod',
+        name: 'api',
+        path: '/',
+      }),
+    ).rejects.toMatchObject({
+      code: 'provider_failed',
+      detail: 'Folder already exists',
+      providerStatus: 400,
+    });
+  });
+});
+
 describe('infisical services', () => {
   it('reuses a project by name and creates one with a slug otherwise', async () => {
     const found = clientWith(() => Response.json({ projects: [project] }));
@@ -126,7 +152,8 @@ describe('infisical services', () => {
     const input = { projectId: project.id, environment: 'prod', name: 'api', path: '/' };
     const existing = clientWith(() => Response.json({ folders: [{ id: 'f', name: 'api' }] }));
     await ensureInfisicalFolder(existing.client, input);
-    expect(calls(existing.requests)).toEqual(['GET /api/v1/folders']);
+    expect(calls(existing.requests)).toEqual(['GET /api/v2/folders']);
+    expect(existing.requests[0]?.query.get('projectId')).toBe(project.id);
 
     const missing = clientWith((request) =>
       request.method === 'GET'
@@ -134,8 +161,9 @@ describe('infisical services', () => {
         : Response.json({ folder: { id: 'f', name: 'api' } }),
     );
     await ensureInfisicalFolder(missing.client, input);
+    expect(missing.requests[1]?.path).toBe('/api/v2/folders');
     expect(missing.requests[1]?.body).toEqual({
-      workspaceId: project.id,
+      projectId: project.id,
       environment: 'prod',
       name: 'api',
       path: '/',
@@ -161,8 +189,9 @@ describe('infisical services', () => {
         : Response.json({ secretImport: imported }),
     );
     await ensureInfisicalSecretImport(missing.client, input);
+    expect(missing.requests[1]?.path).toBe('/api/v2/secret-imports');
     expect(missing.requests[1]?.body).toEqual({
-      workspaceId: project.id,
+      projectId: project.id,
       environment: 'staging',
       path: '/admin',
       import: { environment: 'staging', path: '/' },
@@ -258,6 +287,25 @@ describe('Railway syncs', () => {
 });
 
 describe('Vercel syncs', () => {
+  it('a sync whose branch is only blank on one side has not drifted', async () => {
+    const existing = {
+      id: 'sync',
+      name: 'app-prod-web',
+      destinationConfig: { branch: '' },
+      syncOptions: { disableSecretDeletion: true },
+    };
+    const { requests, client } = clientWith(() => Response.json({ secretSyncs: [existing] }));
+    await ensureInfisicalVercelSync(client, {
+      projectId: 'source',
+      connectionId: '00000000-0000-4000-8000-000000000002',
+      name: 'app-prod-web',
+      environment: 'prod',
+      secretPath: '/web',
+      destinationConfig: { app: 'project', appName: 'app-web', env: 'production', teamId: 'team' },
+    });
+    expect(requests).toHaveLength(1);
+  });
+
   const input = {
     projectId: 'source',
     connectionId: '00000000-0000-4000-8000-000000000002',
@@ -320,6 +368,12 @@ describe('fetchInfisicalCliToken', () => {
     await writeFile(command, '#!/bin/sh\necho "Token: synthetic.jwt.token"\n');
     await chmod(command, 0o755);
     expect(await fetchInfisicalCliToken({ command })).toBe('synthetic.jwt.token');
+  });
+
+  it('says the CLI is not installed when there is no such command', async () => {
+    await expect(
+      fetchInfisicalCliToken({ command: join(tmpdir(), 'no-such-infisical-cli') }),
+    ).rejects.toMatchObject({ code: 'cli_not_installed' });
   });
 
   it('is an expired login when the CLI fails', async () => {

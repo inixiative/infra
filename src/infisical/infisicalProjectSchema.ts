@@ -8,4 +8,3 @@ export const infisicalProjectSchema = z.object({
   orgId: z.string().optional(),
   environments: z.array(infisicalEnvironmentSchema).default([]),
 });
-export type InfisicalProject = z.infer<typeof infisicalProjectSchema>;

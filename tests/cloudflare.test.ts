@@ -29,7 +29,7 @@ const createInput = {
 describe('cloudflare operations', () => {
   it('unwraps the result envelope', async () => {
     const { requests, send } = stubSend(() => envelope([{ id: 'acct', name: 'Inixiative' }]));
-    const client = makeCloudflareClient({ token: 'cf', send });
+    const client = makeCloudflareClient(async () => 'cf', { send });
     expect(await cloudflareOperations['accounts.list'](client, {})).toEqual([
       { id: 'acct', name: 'Inixiative' },
     ]);
@@ -46,7 +46,7 @@ describe('cloudflare operations', () => {
         errors: [{ code: 1000, message: 'Invalid API Token' }],
       }),
     );
-    const client = makeCloudflareClient({ token: 'cf', send });
+    const client = makeCloudflareClient(async () => 'cf', { send });
     await expect(cloudflareOperations['tokens.verify'](client, {})).rejects.toMatchObject({
       code: 'provider_failed',
       detail: 'Invalid API Token',
@@ -55,7 +55,7 @@ describe('cloudflare operations', () => {
 
   it('sets deployment environment variables per environment', async () => {
     const { requests, send } = stubSend(() => envelope(project));
-    const client = makeCloudflareClient({ token: 'cf', send });
+    const client = makeCloudflareClient(async () => 'cf', { send });
     await cloudflareOperations['pagesProjects.update'](client, {
       accountId: 'acct',
       projectName: 'app-superadmin',
@@ -78,16 +78,24 @@ describe('cloudflare operations', () => {
 describe('ensureCloudflarePagesProject', () => {
   it('returns the project it finds', async () => {
     const { requests, send } = stubSend(() => envelope(project));
-    await ensureCloudflarePagesProject(makeCloudflareClient({ token: 'cf', send }), createInput);
+    await ensureCloudflarePagesProject(
+      makeCloudflareClient(async () => 'cf', { send }),
+      createInput,
+    );
     expect(requests.map((request) => request.method)).toEqual(['GET']);
   });
 
   it('creates the project from GitHub when it is missing', async () => {
     const { requests, send } = stubSend((request) =>
-      request.method === 'GET' ? new Response(null, { status: 404 }) : envelope(project),
+      request.method === 'GET'
+        ? Response.json({ error: 'not found' }, { status: 404 })
+        : envelope(project),
     );
     expect(
-      await ensureCloudflarePagesProject(makeCloudflareClient({ token: 'cf', send }), createInput),
+      await ensureCloudflarePagesProject(
+        makeCloudflareClient(async () => 'cf', { send }),
+        createInput,
+      ),
     ).toEqual(project);
     expect(requests[1]).toMatchObject({
       method: 'POST',

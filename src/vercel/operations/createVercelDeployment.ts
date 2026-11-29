@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { readVercelError } from '../readVercelError.ts';
 import { vercelTeamQuery } from '../vercelTeamQuery.ts';
 
 export const createVercelDeployment = makeApiOperation({
   key: 'deployments.create',
   idempotent: false,
   response: 'json',
+  readError: readVercelError,
   meta: { name: 'Create a Vercel deployment from a Git commit', resourceKind: 'deployment' },
   input: z.object({
     teamId: z.string().optional(),

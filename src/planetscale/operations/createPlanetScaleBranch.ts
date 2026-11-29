@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { planetscaleBranchSchema } from '../planetscaleBranchSchema.ts';
+import { readPlanetScaleError } from '../readPlanetScaleError.ts';
 
 export const createPlanetScaleBranch = makeApiOperation({
   key: 'branches.create',
   idempotent: false,
   response: 'json',
+  readError: readPlanetScaleError,
   meta: { name: 'Create a PlanetScale branch', resourceKind: 'branch' },
   input: z.object({
     organization: z.string().min(1),

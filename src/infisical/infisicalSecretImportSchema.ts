@@ -5,4 +5,3 @@ export const infisicalSecretImportSchema = z.object({
   importPath: z.string(),
   importEnv: z.object({ slug: z.string() }),
 });
-export type InfisicalSecretImport = z.infer<typeof infisicalSecretImportSchema>;

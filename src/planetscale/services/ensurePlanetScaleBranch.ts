@@ -1,21 +1,25 @@
-import { type ApiClient, ApiError } from '@inixiative/api-client';
-import type { ApiOperationOptions } from '@inixiative/api-client/operation';
+import type { ApiClient } from '@inixiative/api-client';
 import { createPlanetScaleBranch } from '../operations/createPlanetScaleBranch.ts';
 import { fetchPlanetScaleBranch } from '../operations/fetchPlanetScaleBranch.ts';
+import type { PlanetScaleReadyWaitOptions } from '../planetscaleReadyWaitOptions.ts';
+import { waitForPlanetScaleBranchReady } from './waitForPlanetScaleBranchReady.ts';
 
 export const ensurePlanetScaleBranch = async (
   client: ApiClient,
   input: Parameters<typeof createPlanetScaleBranch>[1],
-  options?: ApiOperationOptions,
+  options: PlanetScaleReadyWaitOptions = {},
 ) => {
-  try {
-    return await fetchPlanetScaleBranch(
-      client,
-      { organization: input.organization, database: input.database, branch: input.name },
-      options,
-    );
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.code !== 'provider_not_found') throw error;
-  }
+  const { organization, database } = input;
+  const existing = await fetchPlanetScaleBranch(
+    client,
+    { organization, database, branch: input.name },
+    options,
+  );
+  if (existing) return existing;
+  await waitForPlanetScaleBranchReady(
+    client,
+    { organization, database, branch: input.parentBranch },
+    options,
+  );
   return createPlanetScaleBranch(client, input, options);
 };

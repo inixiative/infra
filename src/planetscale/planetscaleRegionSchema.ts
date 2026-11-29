@@ -6,4 +6,3 @@ export const planetscaleRegionSchema = z.object({
   display_name: z.string(),
   enabled: z.boolean(),
 });
-export type PlanetScaleRegion = z.infer<typeof planetscaleRegionSchema>;

@@ -1,11 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { readVercelCustomEnvironmentError } from '../readVercelCustomEnvironmentError.ts';
 import { vercelTeamQuery } from '../vercelTeamQuery.ts';
 
 export const createVercelCustomEnvironment = makeApiOperation({
   key: 'customEnvironments.create',
   idempotent: false,
   response: 'json',
+  readError: readVercelCustomEnvironmentError,
   meta: { name: 'Create a Vercel custom environment', resourceKind: 'customEnvironment' },
   input: z.object({
     idOrName: z.string().min(1),

@@ -8,4 +8,3 @@ export const planetscalePasswordSchema = z.object({
   access_host_url: z.string().optional(),
   role: z.string().optional(),
 });
-export type PlanetScalePassword = z.infer<typeof planetscalePasswordSchema>;

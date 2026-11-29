@@ -9,4 +9,3 @@ export const planetscaleDatabaseSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 });
-export type PlanetScaleDatabase = z.infer<typeof planetscaleDatabaseSchema>;

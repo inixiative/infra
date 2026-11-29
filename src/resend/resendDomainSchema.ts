@@ -20,4 +20,3 @@ export const resendDomainSchema = z.object({
     )
     .default([]),
 });
-export type ResendDomain = z.infer<typeof resendDomainSchema>;
