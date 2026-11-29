@@ -23,11 +23,13 @@ granted and never registered as one. A failed call throws `ApiError` from `@inix
 | `provider_failed`, `providerStatus` 400–499; 401, 403 and 404 have their own codes | The provider refused the call (any other 4xx) | No |
 | its mapped code (`railwayGraphqlErrorCode`), `providerStatus` null | A Railway GraphQL error with no HTTP failure | Only for `provider_rate_limited` |
 | `provider_deploy_failed`, the provider's status in `detail` (`CRASHED`, `build_failed`, …) | A deploy the provider reports as failed | No |
+| `provider_invalid_response`, `provider_empty_response` | The answer was not JSON, had no body, or had no GraphQL `data` | Yes (as before 0.3) |
 | `invalid_request` | Infra refused the input before any request | No |
 
-So a provider failure is retryable when its code is `provider_unreachable`, `provider_rate_limited`
-or `provider_temporarily_unavailable`, or it is `provider_failed` with a `providerStatus` of 500 or
-more. A failed Fly or Render answer keeps the provider's own error message in `detail`; api-client
+`isRetryableInfraError(error)` answers this table: a failure is retryable when its code is
+`provider_unreachable`, `provider_rate_limited`, `provider_temporarily_unavailable`,
+`provider_invalid_response` or `provider_empty_response`, or it is `provider_failed` with a
+`providerStatus` of 500 or more. Callers use it rather than restating the table. A failed Fly or Render answer keeps the provider's own error message in `detail`; api-client
 redacts any credential the auth strategy added.
 
 A body that is not JSON, or a GraphQL answer with no `data`, is `provider_invalid_response`, and it
@@ -50,6 +52,7 @@ other operation has api-client's 15-second default.
 | narrow | `isImplementedInfraProvider` | Whether a string is a provider with infrastructure resource services. |
 | narrow | `isArchiveHostingProvider` | Whether a string is a provider with archive hosting services. |
 | read | `infraProviderDescriptor` | The capability descriptor for an `InfraProviderId` from `INFRA_PROVIDERS`. |
+| narrow | `isRetryableInfraError` | Whether a failed call is worth retrying, by the table above. |
 
 Constants and registries: `IMPLEMENTED_INFRA_PROVIDERS`, `PLANNED_INFRA_PROVIDERS`,
 `ARCHIVE_HOSTING_PROVIDERS`, `INFRA_PROVIDERS`, `ARCHIVE_IMAGE`, `ARCHIVE_PORT`, `ARCHIVE_DATABASE`,
