@@ -50,6 +50,76 @@ describe('vercel operations', () => {
     expect(requests[0]?.headers.get('Authorization')).toBe('Bearer from-source');
   });
 
+  it("reads a project's account and production branch", async () => {
+    const { send } = stubSend(() =>
+      Response.json({
+        ...project,
+        accountId: 'team_1',
+        link: { type: 'github', repo: 'kingdom', productionBranch: 'main' },
+      }),
+    );
+    const read = await vercelOperations['projects.read'](
+      makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send }),
+      { idOrName: 'prj_1', teamId: 'team_1' },
+    );
+    expect(read?.accountId).toBe('team_1');
+    expect(read?.link?.productionBranch).toBe('main');
+  });
+
+  it('reads a deployment by id, scoped to the team', async () => {
+    const { requests, send } = stubSend(() =>
+      Response.json({
+        id: 'dpl_1',
+        url: 'app-web-abc.vercel.app',
+        readyState: 'READY',
+        projectId: 'prj_1',
+        ownerId: 'team_1',
+        target: 'production',
+        aliasAssigned: 1_764_000_000_000,
+        aliasError: null,
+        gitSource: { type: 'github', sha: 'a'.repeat(40), ref: 'main' },
+      }),
+    );
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
+    expect(
+      await vercelOperations['deployments.read'](client, { idOrUrl: 'dpl_1', teamId: 'team_1' }),
+    ).toEqual({
+      id: 'dpl_1',
+      url: 'app-web-abc.vercel.app',
+      readyState: 'READY',
+      projectId: 'prj_1',
+      ownerId: 'team_1',
+      target: 'production',
+      aliasAssigned: true,
+      aliasError: null,
+      gitSourceSha: 'a'.repeat(40),
+    });
+    expect(requests[0]?.path).toBe('/v13/deployments/dpl_1');
+    expect(requests[0]?.query.get('teamId')).toBe('team_1');
+  });
+
+  it('reads a preview deployment still building', async () => {
+    const { send } = stubSend(() =>
+      Response.json({
+        id: 'dpl_2',
+        url: 'app-web-def.vercel.app',
+        readyState: 'BUILDING',
+        projectId: 'prj_1',
+        ownerId: 'team_1',
+        target: null,
+        aliasError: { code: 'ALIAS_FAILED', message: 'no alias' },
+      }),
+    );
+    const client = makeBearerClient({ baseUrl: VERCEL_API_URL, token: async () => 't', send });
+    expect(await vercelOperations['deployments.read'](client, { idOrUrl: 'dpl_2' })).toMatchObject({
+      readyState: 'BUILDING',
+      target: null,
+      aliasAssigned: false,
+      aliasError: { code: 'ALIAS_FAILED', message: 'no alias' },
+      gitSourceSha: null,
+    });
+  });
+
   it('reads a missing project as null, even with no body', async () => {
     const { send } = stubSend(() => new Response(null, { status: 404 }));
     expect(

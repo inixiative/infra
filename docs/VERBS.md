@@ -107,21 +107,23 @@ errors with `railwayGraphqlErrorCode`.
 | `environmentCreate` | `environments.create` | Create an environment, duplicating `sourceEnvironmentId` when given (`railway environment new --duplicate`). |
 | `environmentRename` | `environments.rename` | Rename an environment. |
 | `environmentDelete` | `environments.delete` | Delete an environment; an answer of `false` is `provider_temporarily_unavailable`. |
+| `environment.config` | `environments.readConfig` | An environment's serialized config (variables left encrypted) and its count of staged, unmerged changes. |
+| `environmentPatchCommit` | `environments.commitPatch` | Apply a config patch to an environment and commit it, with an optional commit message. |
 | `project.services` | `services.list` | One page of a project's services. |
 | `serviceCreate` | `services.create` | Create a service in an environment. |
 | `service` | `services.read` | A service's project. |
 | `serviceUpdate` | `services.rename` | Rename a service. |
 | `serviceDelete` | `services.delete` | Delete a service. |
-| `serviceInstance` | `serviceInstances.read` | Latest deployment, domains and source repo of a service in an environment. |
-| `serviceInstanceUpdate` | `serviceInstances.update` | Change a service instance's source, healthcheck, root directory or commands. |
+| `serviceInstance` | `serviceInstances.read` | Latest deployment, domains, source repo and image, and pre-deploy command (a list; a single stored string becomes one entry, none is empty) of a service in an environment. |
+| `serviceInstanceUpdate` | `serviceInstances.update` | Change a service instance's source, healthcheck, root directory, build, start or pre-deploy commands, or sleep. |
 | `serviceInstanceDeployV2` | `serviceInstances.deploy` | Deploy, optionally pinned to a `commitSha`; answers the deployment id. |
 | `serviceInstanceDeploy` | `serviceInstances.deployLatestCommit` | Deploy the connected repository's latest commit. |
-| `deploymentTriggers` | `deploymentTriggers.list` | One page of a service's deploy triggers. |
+| `deploymentTriggers` | `deploymentTriggers.list` | One page of a service's deploy triggers, each with its repository, branch and provider (`github`). |
 | `deploymentTriggerCreate` | `deploymentTriggers.create` | Create a GitHub deploy trigger for a branch. |
 | `deployment` | `deployments.read` | A deployment's status. |
 | `deploymentStop` | `deployments.stop` | Stop a deployment. |
 | `project.volumes` | `volumes.list` | One page of a project's volumes. |
-| `environment.volumeInstances` | `volumeInstances.list` | One page of an environment's volume mounts. |
+| `environment.volumeInstances` | `volumeInstances.list` | One page of an environment's volume mounts: service, mount path, `deletedAt` and the volume's id and name. |
 | `volumeCreate` | `volumes.create` | Mount a new volume on a service. |
 | `volumeUpdate` | `volumes.rename` | Rename a volume. |
 | `variables` | `variables.read` | A service instance's variables, rendered (references resolved) unless `unrendered: true`. |
@@ -132,7 +134,7 @@ errors with `railwayGraphqlErrorCode`.
 | `template` | `templates.read` | A template by code (`postgres`, `redis`, …) with its serialized config. |
 | `templateDeployV2` | `templates.deploy` | Deploy a template's serialized config into a project environment; answers the workflow id. |
 | `workflowStatus` | `workflows.read` | A workflow's status (`Running`, `NotFound`, `Complete`, `Error`) and error. |
-| `bucketS3Credentials` | `bucketCredentials.read` | A bucket's S3 credentials; `provider_temporarily_unavailable` until Railway has made them. |
+| `bucketS3Credentials` | `bucketCredentials.read` | A bucket's S3 credentials, from the one set Railway lists; an empty list is `provider_temporarily_unavailable` until Railway has made them, more than one set is `conflict`. |
 
 | Verb | Name | What it does |
 | --- | --- | --- |
@@ -140,15 +142,19 @@ errors with `railwayGraphqlErrorCode`.
 | fetch | `fetchRailwayProjectByName` | Walk a workspace's projects for the one with a name. |
 | ensure | `ensureRailwayProject` | Keep the ids given, find the production environment of a known project, or adopt or create a project by name and return its production environment. |
 | ensure | `ensureRailwayService` | Find a project's service by name or create it. |
-| ensure | `ensureRailwayVolume` | Mount a volume at a path unless the service already has one there. |
+| ensure | `ensureRailwayVolume` | Mount a volume at a path unless the service already has one there that is not deleted. |
+| fetch | `fetchRailwayServiceVolume` | Walk an environment's volume mounts for the one volume attached to a service, skipping deleted mounts; `null` when there is none, `conflict` when there are two. |
 | ensure | `ensureRailwayServiceDomain` | Keep a service's first domain or create one. |
 | ensure | `ensureRailwayBucket` | Find a project's bucket by name or create it. |
+| ensure | `ensureRailwayBucketInstance` | Read an environment's config; keep a bucket's instance there, or commit a patch creating it (`region` defaults to `RAILWAY_BUCKET_INSTANCE_REGION`). A deleted instance, or staged changes in the environment, is `conflict`. |
+| fetch | `fetchRailwayCliToken` | Read the login a `railway login` stored in `~/.railway/config.json` (the OAuth `accessToken`, else a legacy `token`). When the access token expires within a minute, run `railway whoami --json` so the CLI refreshes it under its own lock, then read it again; Railway rotates the refresh token on each use and revokes the login on reuse, so infra never spends it. |
 | ensure | `ensureRailwayDatabase` | Find a project's service by name, or add a database (`postgres`, `mysql`, `redis`, `mongo`) the way `railway add -d` does: read Railway's template, fill each variable from `variables` or its default (a required one with neither is `invalid_request`), deploy it into the environment, wait for the workflow, and name the one new service. No new service is `provider_failed`, more than one is `conflict`. |
 | wait | `waitForRailwayWorkflow` | Read a workflow every `intervalMs` (2 s), through `NotFound` and `Running`, until `Complete`, for at most `waitMs` (5 min); `Error` is `provider_deploy_failed` with Railway's error in `detail`, the deadline `provider_temporarily_unavailable` with `providerStatus` 408. |
 | fetch | `fetchAllRailwayNodes` | Walk every page of a Railway connection (`first`/`after`, 100 a page) through one page operation and return its nodes. |
 | connect | `connectRailwayServiceToGitHub` | Point a service instance at a repository and add the branch's deploy trigger unless it exists. |
 
 Services and constants: `RAILWAY_API_URL`, `RAILWAY_DATABASE_SERVICE`, `RAILWAY_ARCHIVE_SERVICE`,
+`RAILWAY_BUCKET_INSTANCE_REGION` (the default region of a new bucket instance, San Jose),
 `railwayOperations`, `railwayInfrastructureResourceServices`, `railwayArchiveHostingServices`.
 
 ## Render (`src/render/`)
@@ -267,7 +273,7 @@ operation.
 | Key | Request |
 | --- | --- |
 | `teams.list` | GET v2/teams |
-| `projects.read` | GET v9/projects/:idOrName (`null` when missing) |
+| `projects.read` | GET v9/projects/:idOrName with its `accountId` and `link.productionBranch` (`null` when missing) |
 | `projects.create` | POST v11/projects (optionally connected to a GitHub repository) |
 | `projects.update` | PATCH v9/projects/:idOrName |
 | `projects.link` | POST v9/projects/:idOrName/link (the call `vercel git connect` makes; `github_not_installed`, `github_login_connection_required`) |
@@ -275,6 +281,7 @@ operation.
 | `gitNamespaces.list` | GET v1/integrations/git-namespaces |
 | `envVars.create` | POST v10/projects/:idOrName/env (upsert when asked) |
 | `deployments.create` | POST v13/deployments from a GitHub ref |
+| `deployments.read` | GET v13/deployments/:idOrUrl: `readyState`, `url`, `projectId`, `ownerId`, `target`, `aliasAssigned`, `aliasError` and `gitSourceSha` |
 
 Constants and registries: `VERCEL_API_URL`, `vercelOperations`.
 
@@ -373,7 +380,7 @@ Constants and registries: `CLOUDFLARE_API_URL`, `cloudflareOperations`.
 | `vercelConnections.create` | POST v1/app-connections/vercel |
 | `railwaySyncs.list` | GET v1/secret-syncs/railway |
 | `railwaySyncs.create` | POST v1/secret-syncs/railway |
-| `vercelSyncs.list` | GET v1/secret-syncs/vercel |
+| `vercelSyncs.list` | GET v1/secret-syncs/vercel, each sync with its connection, `isAutoSyncEnabled`, `syncStatus` and `lastSyncedAt` |
 | `vercelSyncs.create` | POST v1/secret-syncs/vercel |
 | `vercelSyncs.delete` | DELETE v1/secret-syncs/vercel/:syncId |
 
@@ -412,7 +419,7 @@ Constants and registries: `RESEND_API_URL`, `resendOperations`.
 `InfrastructureResourceLifecycleAction`, `InfrastructureResourceLifecycleDecision`,
 `StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`, `DeferredWake`,
 `StaggeredWakePlan`, `HostingCostProjectionInput`, `HostingCostProjection`.
-`ReadyWaitOptions`, `VercelTeam`, `VercelProject`, `VercelGitNamespace`,
+`ReadyWaitOptions`, `VercelTeam`, `VercelProject`, `VercelDeployment`, `VercelGitNamespace`,
 `VercelEnvironmentTarget`, `PlanetScaleOrganization`, `PlanetScaleRegion`, `PlanetScaleDatabase`,
 `PlanetScaleBranch`, `PlanetScalePassword`, `PlanetScaleRole`, `PlanetScaleServiceToken`,
 `CloudflareAccount`, `CloudflarePagesProject`, `CloudflarePagesEnvVars`, `InfisicalOrganization`,

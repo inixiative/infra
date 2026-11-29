@@ -21,7 +21,7 @@ wake and cost projection. MIT.
   `CLOUDFLARE_API_URL`, `INFISICAL_API_URL`, `RESEND_API_URL`). PlanetScale's client is
   `makePlanetScaleClient(token, { serviceTokenId? })` for its `<id>:<token>` service tokens. Where the
   only credential on a developer machine is a logged-in CLI, `fetchVercelCliToken`,
-  `fetchPlanetScaleCliToken` and `fetchInfisicalCliToken` are token sources. A Firecracker
+  `fetchPlanetScaleCliToken`, `fetchInfisicalCliToken` and `fetchRailwayCliToken` are token sources. A Firecracker
   client is `{ baseUrl: FIRECRACKER_DEFAULT_BASE_URL, send: makeUnixSocketSend(socketPath) }`, or a
   plain HTTP base URL. Recording, metering and rate limiting
   are the caller's `send`.
@@ -64,7 +64,7 @@ const machine = await flyOperations['machines.read'](fly, {
 - **Railway (`src/railway/`)**: GraphQL operations (`response: 'graphql'`, Railway's error codes read
   by `railwayGraphqlErrorCode`), the compositions template's `init/` uses (`ensureRailwayProject`,
   `ensureRailwayService`, `ensureRailwayVolume`, `ensureRailwayDatabase`,
-  `connectRailwayServiceToGitHub`, …), and the
+  `ensureRailwayBucketInstance`, `fetchRailwayServiceVolume`, `connectRailwayServiceToGitHub`, …), and the
   infrastructure resource and archive hosting services.
 - **Render (`src/render/`)**: REST operations, the plan-tier table, and the infrastructure resource
   and archive hosting services.

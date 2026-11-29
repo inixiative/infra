@@ -3,6 +3,7 @@ import { createVercelCustomEnvironment } from './operations/createVercelCustomEn
 import { createVercelDeployment } from './operations/createVercelDeployment.ts';
 import { createVercelEnvVar } from './operations/createVercelEnvVar.ts';
 import { createVercelProject } from './operations/createVercelProject.ts';
+import { fetchVercelDeployment } from './operations/fetchVercelDeployment.ts';
 import { fetchVercelGitNamespaces } from './operations/fetchVercelGitNamespaces.ts';
 import { fetchVercelProject } from './operations/fetchVercelProject.ts';
 import { fetchVercelTeams } from './operations/fetchVercelTeams.ts';
@@ -19,4 +20,5 @@ export const vercelOperations = defineApiOperations({
   'gitNamespaces.list': fetchVercelGitNamespaces,
   'envVars.create': createVercelEnvVar,
   'deployments.create': createVercelDeployment,
+  'deployments.read': fetchVercelDeployment,
 });

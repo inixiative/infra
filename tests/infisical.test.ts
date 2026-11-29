@@ -345,6 +345,31 @@ describe('Railway syncs', () => {
 });
 
 describe('Vercel syncs', () => {
+  it("lists a sync's status, auto-sync flag and connection", async () => {
+    const sync = {
+      id: 'sync',
+      name: 'app-prod-web',
+      projectId: 'source',
+      connectionId: '00000000-0000-4000-8000-000000000002',
+      isAutoSyncEnabled: true,
+      syncStatus: 'succeeded',
+      lastSyncedAt: '2026-11-29T12:00:00.000Z',
+      environment: { slug: 'prod' },
+      folder: { path: '/web' },
+      destinationConfig: { scope: 'project', app: 'prj_1', env: 'production', teamId: 'team' },
+    };
+    const { requests, client } = clientWith(() => Response.json({ secretSyncs: [sync] }));
+    const [listed] = await infisicalOperations['vercelSyncs.list'](client, { projectId: 'source' });
+    expect(listed).toMatchObject({
+      connectionId: sync.connectionId,
+      isAutoSyncEnabled: true,
+      syncStatus: 'succeeded',
+      lastSyncedAt: sync.lastSyncedAt,
+      destinationConfig: { scope: 'project', app: 'prj_1' },
+    });
+    expect(calls(requests)).toEqual(['GET /api/v1/secret-syncs/vercel']);
+  });
+
   it('a sync whose branch is only blank on one side has not drifted', async () => {
     const existing = {
       id: 'sync',
