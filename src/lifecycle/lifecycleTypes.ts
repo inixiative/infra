@@ -1,4 +1,4 @@
-import type { InfraProviderId } from '../core/providers.ts';
+import type { InfraProviderId } from '../core/contracts.ts';
 
 export const INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES = [
   'provisioning',

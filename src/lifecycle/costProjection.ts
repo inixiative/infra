@@ -1,7 +1,5 @@
-import type { InfrastructureResourceCpuKind } from '../core/contracts.ts';
-import { InfraError } from '../core/infraError.ts';
-import type { InfraProviderId } from '../core/providers.ts';
-import { renderPlanForMemoryMb } from '../render/renderPlans.ts';
+import type { InfraProviderId, InfrastructureResourceCpuKind } from '../core/contracts.ts';
+import { renderPlanForMemoryMb } from '../render/renderPlanForMemoryMb.ts';
 
 const HOURS_PER_MONTH = 730;
 const DEFAULT_RAILWAY_MEMORY_UTILIZATION = 0.65;
@@ -72,16 +70,13 @@ const roundUsd = (amount: number): number => Math.round(amount * 10_000) / 10_00
 
 const requireNonNegative = (value: number, name: string): void => {
   if (!Number.isFinite(value) || value < 0) {
-    throw new InfraError('invalid_request', `${name} must be a finite number >= 0 (got ${value})`);
+    throw new RangeError(`${name} must be a finite number >= 0 (got ${value})`);
   }
 };
 
 const requireUnitInterval = (value: number, name: string): void => {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new InfraError(
-      'invalid_request',
-      `${name} must be a finite number in [0, 1] (got ${value})`,
-    );
+    throw new RangeError(`${name} must be a finite number in [0, 1] (got ${value})`);
   }
 };
 
@@ -95,18 +90,14 @@ export const projectHostingMonthlyCost = (
   requireNonNegative(input.rootfsGb, 'rootfsGb');
 
   if (input.activeHoursPerMonth + input.suspendedHoursPerMonth > HOURS_PER_MONTH) {
-    throw new InfraError(
-      'invalid_request',
+    throw new RangeError(
       `activeHoursPerMonth + suspendedHoursPerMonth must be <= ${HOURS_PER_MONTH} (got ${input.activeHoursPerMonth + input.suspendedHoursPerMonth})`,
     );
   }
 
   const markupMultiplier = input.markupMultiplier ?? 1;
   if (!Number.isFinite(markupMultiplier) || markupMultiplier < 1) {
-    throw new InfraError(
-      'invalid_request',
-      `markupMultiplier must be a finite number >= 1 (got ${markupMultiplier})`,
-    );
+    throw new RangeError(`markupMultiplier must be a finite number >= 1 (got ${markupMultiplier})`);
   }
 
   if (input.averageMemoryUtilization !== undefined) {

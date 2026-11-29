@@ -1,9 +1,37 @@
-import { InfraError } from './infraError.ts';
-import type { ArchiveHostingProvider, ImplementedInfraProvider } from './providers.ts';
+import type { ApiClient } from '@inixiative/api-client';
+import type { ApiOperationOptions } from '@inixiative/api-client/operation';
+import type { ARCHIVE_HOSTING_PROVIDERS } from './archiveHostingProviders.ts';
+import type { IMPLEMENTED_INFRA_PROVIDERS } from './implementedInfraProviders.ts';
+import type { PLANNED_INFRA_PROVIDERS } from './plannedInfraProviders.ts';
 
-export const ARCHIVE_IMAGE = 'ghcr.io/inixiative/archive';
-export const ARCHIVE_PORT = 4700;
-export const ARCHIVE_DATABASE = 'archive';
+export type ImplementedInfraProvider = (typeof IMPLEMENTED_INFRA_PROVIDERS)[number];
+export type PlannedInfraProvider = (typeof PLANNED_INFRA_PROVIDERS)[number];
+export type ArchiveHostingProvider = (typeof ARCHIVE_HOSTING_PROVIDERS)[number];
+export type InfraProviderId = ImplementedInfraProvider | PlannedInfraProvider;
+
+export type InfraIsolationKind = 'microvm' | 'container';
+
+export type InfraBillingUnit =
+  | 'active_utilization_second'
+  | 'provisioned_second_with_suspend_storage'
+  | 'flat_plan_month'
+  | 'host_machine_month'
+  | 'provisioned_vcpu_memory_second';
+
+export type InfraProviderDescriptor = {
+  readonly id: InfraProviderId;
+  readonly name: string;
+  readonly implemented: boolean;
+  readonly supportsArchiveHosting: boolean;
+  readonly supportsInfrastructureResourceServices: boolean;
+  readonly isolation: InfraIsolationKind;
+  readonly supportsSuspend: boolean;
+  readonly suspendMaxMemoryMb?: number;
+  readonly supportsByoAccount: boolean;
+  readonly supportsManagedAccount: boolean;
+  readonly billingUnit: InfraBillingUnit;
+  readonly notes: string;
+};
 
 export type InfrastructureResourceCpuKind = 'shared' | 'performance';
 
@@ -25,16 +53,6 @@ export type InfrastructureResourceNetworkInterfaceSpec = {
   readonly ifaceId: string;
   readonly hostDevName: string;
   readonly guestMac?: string;
-};
-
-export type InfrastructureResourceCredentials = {
-  readonly token?: string;
-  readonly apiUrl?: string;
-  readonly unixSocketPath?: string;
-  readonly workspaceId?: string;
-  readonly appName?: string;
-  readonly projectId?: string;
-  readonly environmentId?: string;
 };
 
 export type InfrastructureResourceSpec = {
@@ -116,35 +134,32 @@ export type InfrastructureResourceUsage = {
   readonly windowEndIso: string;
 };
 
-export type InfrastructureResourceDriver = {
-  readonly provider: ImplementedInfraProvider;
-  readonly provisionInfrastructureResource: (
-    credentials: InfrastructureResourceCredentials,
-    spec: InfrastructureResourceSpec,
-  ) => Promise<InfrastructureResourceHandle>;
-  readonly suspendInfrastructureResource: (
-    credentials: InfrastructureResourceCredentials,
-    handle: InfrastructureResourceHandle,
-  ) => Promise<InfrastructureResourceHandle>;
-  readonly wakeInfrastructureResource: (
-    credentials: InfrastructureResourceCredentials,
-    handle: InfrastructureResourceHandle,
-  ) => Promise<InfrastructureResourceHandle>;
-  readonly fetchInfrastructureResourceStatus: (
-    credentials: InfrastructureResourceCredentials,
-    handle: InfrastructureResourceHandle,
-  ) => Promise<InfrastructureResourceStatus>;
-  readonly fetchInfrastructureResources?: (
-    credentials: InfrastructureResourceCredentials,
-  ) => Promise<InfrastructureResourceStatus[]>;
-  readonly fetchInfrastructureResourceUsage: (
-    credentials: InfrastructureResourceCredentials,
-    handle: InfrastructureResourceHandle,
-  ) => Promise<InfrastructureResourceUsage>;
-  readonly destroyInfrastructureResource: (
-    credentials: InfrastructureResourceCredentials,
-    handle: InfrastructureResourceHandle,
-  ) => Promise<void>;
+type Service<Input, Output> = (
+  client: ApiClient,
+  input: Input,
+  options?: ApiOperationOptions,
+) => Promise<Output>;
+
+export type InfrastructureResourceServices<ProvisionInput = never, ListInput = never> = {
+  readonly provisionInfrastructureResource: Service<ProvisionInput, InfrastructureResourceHandle>;
+  readonly suspendInfrastructureResource: Service<
+    InfrastructureResourceHandle,
+    InfrastructureResourceHandle
+  >;
+  readonly wakeInfrastructureResource: Service<
+    InfrastructureResourceHandle,
+    InfrastructureResourceHandle
+  >;
+  readonly fetchInfrastructureResourceStatus: Service<
+    InfrastructureResourceHandle,
+    InfrastructureResourceStatus
+  >;
+  readonly fetchInfrastructureResources: Service<ListInput, InfrastructureResourceStatus[]>;
+  readonly fetchInfrastructureResourceUsage: Service<
+    InfrastructureResourceHandle,
+    InfrastructureResourceUsage
+  >;
+  readonly destroyInfrastructureResource: Service<InfrastructureResourceHandle, void>;
 };
 
 export type ArchiveDeploymentIds = {
@@ -157,8 +172,6 @@ export type ArchiveDeploymentIds = {
 };
 
 export type ArchiveDeployment = {
-  readonly apiUrl?: string;
-  readonly token: string;
   readonly workspaceId: string;
   readonly name: string;
   readonly imageVersion: string;
@@ -173,25 +186,21 @@ export type HostingWorkspace = {
 
 export type ImageDeployStatus = 'deploying' | 'live' | 'failed';
 
-export const archiveTokenOrThrow = (deployment: ArchiveDeployment): string => {
-  if (!deployment.archiveToken) {
-    throw new InfraError('authentication_failed', 'Archive server token is required');
-  }
-  return deployment.archiveToken;
-};
-
-export type ArchiveHostingDriver = {
-  readonly provider: ArchiveHostingProvider;
-  readonly fetchWorkspaces: (token: string, apiUrl?: string) => Promise<HostingWorkspace[]>;
-  readonly provisionDatabase: (deployment: ArchiveDeployment) => Promise<ArchiveDeploymentIds>;
-  readonly fetchDatabaseReadiness: (deployment: ArchiveDeployment) => Promise<boolean>;
-  readonly provisionService: (
-    deployment: ArchiveDeployment,
-  ) => Promise<{ readonly ids: ArchiveDeploymentIds; readonly url: string }>;
-  readonly fetchServiceReadiness: (deployment: ArchiveDeployment) => Promise<boolean>;
-  readonly fetchServiceFailureStatus: (deployment: ArchiveDeployment) => Promise<boolean>;
-  readonly deployImage: (deployment: ArchiveDeployment) => Promise<ArchiveDeploymentIds>;
-  readonly restoreImage: (deployment: ArchiveDeployment) => Promise<void>;
-  readonly fetchImageDeployStatus: (deployment: ArchiveDeployment) => Promise<ImageDeployStatus>;
-  readonly destroyService: (deployment: ArchiveDeployment) => Promise<void>;
+export type ArchiveHostingServices = {
+  readonly fetchWorkspaces: (
+    client: ApiClient,
+    options?: ApiOperationOptions,
+  ) => Promise<HostingWorkspace[]>;
+  readonly provisionDatabase: Service<ArchiveDeployment, ArchiveDeploymentIds>;
+  readonly fetchDatabaseReadiness: Service<ArchiveDeployment, boolean>;
+  readonly provisionService: Service<
+    ArchiveDeployment,
+    { readonly ids: ArchiveDeploymentIds; readonly url: string }
+  >;
+  readonly fetchServiceReadiness: Service<ArchiveDeployment, boolean>;
+  readonly fetchServiceFailureStatus: Service<ArchiveDeployment, boolean>;
+  readonly deployImage: Service<ArchiveDeployment, ArchiveDeploymentIds>;
+  readonly restoreImage: Service<ArchiveDeployment, void>;
+  readonly fetchImageDeployStatus: Service<ArchiveDeployment, ImageDeployStatus>;
+  readonly destroyService: Service<ArchiveDeployment, void>;
 };

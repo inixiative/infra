@@ -4,107 +4,206 @@ Every operation `@inixiative/infra` performs has one verb, one public name per r
 and one implementation. `tests/verbs.test.ts` enforces that every exported symbol across all six
 entry points (`src/index.ts`, `src/railway/index.ts`, `src/render/index.ts`, `src/fly/index.ts`,
 `src/firecracker/index.ts`, `src/lifecycle/index.ts`) is documented here, no stale symbols remain
-in this file, and no public export uses the banned `get*` prefix (`R-2026-11-17-07`).
+in this file, no public export uses the banned `get*` prefix (`R-2026-11-17-07`), and every file
+outside `lifecycle/` holds one named export.
 
-## Core transport, errors, and registries (`src/core/`, `src/drivers.ts`)
+The call shape is `@inixiative/api-client`'s (`R-2026-11-29-02`): an **operation** is one request,
+called `(client, input, options?)`; a **service** is a function that runs several operations in
+order, with the same `(client, input, options?)` shape. Operations are reached through each
+provider's `<provider>Operations`, keyed by their catalog key. Services are never operations, never
+granted and never registered as one. A failed call throws `ApiError` from `@inixiative/api-client`.
+
+## Core (`src/core/`, the registries)
 
 | Verb | Name | What it does |
 | --- | --- | --- |
-| send | `sendInfraRequest` | Sends a JSON HTTP (or Unix-socket) request with bearer auth, `redirect: 'error'`, redacted error excerpts, and timeout mapped to `InfraError`. |
-| send | `sendUnixSocketHttpRequest` | Sends a JSON HTTP request over a local Unix domain socket using `node:http` for Node.js runtime compatibility. |
-| normalize | `stripTrailingSlash` | Strips trailing slashes from a provider base API URL. |
-| construct | `InfraError` | Typed infrastructure error carrying a snake_case `InfraErrorCode`, `retryable` flag, optional HTTP status, and provider id. |
-| map | `infraErrorForStatus` | Maps an HTTP status code to the matching `InfraError` code and message. |
-| narrow | `isInfraError` | Type guard checking whether an unknown error is an `InfraError` (optionally with a specific code). |
-| assert | `requireNonEmpty` | Returns a non-empty string or throws `InfraError('invalid_request')`. |
-| filter | `ignoreNotFound` | Swallows `InfraError('not_found')` and rethrows any other error. |
-| assert | `assertNoEgressAllowlist` | Fails closed with `InfraError('invalid_request')` when a caller supplies an egress allowlist to a driver that does not enforce one. |
-| narrow | `isInfraProvider` | Type guard checking whether a string is a known `InfraProviderId`. |
-| narrow | `isImplementedInfraProvider` | Type guard checking whether a string is a provider with an implemented `InfrastructureResourceDriver`. |
-| narrow | `isArchiveHostingProvider` | Type guard checking whether a string is a provider with an implemented `ArchiveHostingDriver`. |
-| look up | `infraProviderDescriptor` | Returns the capability descriptor for an `InfraProviderId` from `INFRA_PROVIDERS`. |
-| look up | `infrastructureResourceDriverForProvider` | Returns the stateless `InfrastructureResourceDriver` for an `ImplementedInfraProvider`. |
-| look up | `archiveHostingDriverForProvider` | Returns the stateless `ArchiveHostingDriver` for an `ArchiveHostingProvider`. |
-| resolve | `archiveTokenOrThrow` | Returns the Archive server token from an `ArchiveDeployment`, throwing `InfraError('authentication_failed')` when absent. |
+| make | `makeUnixSocketSend` | Make an api-client `send` that carries each request over a local Unix domain socket through `node:http`, honouring the request's deadline and refusing a redirect the way `fetch` does. |
+| filter | `ignoreNotFound` | Swallow `ApiError('provider_not_found')` and rethrow any other error, for deletes that may find nothing. |
+| read | `archiveTokenOrThrow` | Read the Archive server token from an `ArchiveDeployment`; throw `ApiError('invalid_request')` when it is absent. |
+| narrow | `isInfraProvider` | Whether a string is a known `InfraProviderId`. |
+| narrow | `isImplementedInfraProvider` | Whether a string is a provider with infrastructure resource services. |
+| narrow | `isArchiveHostingProvider` | Whether a string is a provider with archive hosting services. |
+| read | `infraProviderDescriptor` | The capability descriptor for an `InfraProviderId` from `INFRA_PROVIDERS`. |
 
-Constants and registries: `INFRA_REQUEST_TIMEOUT_MS`, `IMPLEMENTED_INFRA_PROVIDERS`,
-`PLANNED_INFRA_PROVIDERS`, `ARCHIVE_HOSTING_PROVIDERS`, `INFRA_PROVIDERS`, `INFRASTRUCTURE_RESOURCE_DRIVERS`,
-`ARCHIVE_HOSTING_DRIVERS`, `ARCHIVE_IMAGE`, `ARCHIVE_PORT`, `ARCHIVE_DATABASE`.
+Constants and registries: `IMPLEMENTED_INFRA_PROVIDERS`, `PLANNED_INFRA_PROVIDERS`,
+`ARCHIVE_HOSTING_PROVIDERS`, `INFRA_PROVIDERS`, `ARCHIVE_IMAGE`, `ARCHIVE_PORT`, `ARCHIVE_DATABASE`,
+`infrastructureResourceServicesByProvider` (every implemented provider's
+`InfrastructureResourceServices`, checked with satisfies), `archiveHostingServicesByProvider`
+(every archive host's `ArchiveHostingServices`, checked with satisfies).
+
+### Infrastructure resource services
+
+Every implemented provider implements the same seven services, typed by
+`InfrastructureResourceServices<ProvisionInput, ListInput>`. A handle carries what later calls need
+(`appName` on Fly, `environmentId` on Railway); a handle without it is `invalid_request`.
+
+| Service | What it does |
+| --- | --- |
+| `provisionInfrastructureResource` | Create the resource from an `InfrastructureResourceSpec` and return its handle. Refuses an egress allowlist, which no provider enforces. |
+| `suspendInfrastructureResource` | Stop the resource running and return the handle (Fly: memory snapshot; Firecracker: pause and snapshot; Render: suspend; Railway: stop the deployment). |
+| `wakeInfrastructureResource` | Start it again and return the handle. |
+| `fetchInfrastructureResourceStatus` | Its runtime state, normalized to `InfrastructureResourceRuntimeState`, with the provider's raw `providerState`. |
+| `fetchInfrastructureResources` | The status of every resource in a scope (Fly app, Render workspace, Railway project and environment, the Firecracker VMM). |
+| `fetchInfrastructureResourceUsage` | Active and suspended seconds over the provider's own record (Fly events); zeros with `metered: false` where the provider keeps none. |
+| `destroyInfrastructureResource` | Delete it; a resource already gone is not an error. |
+
+| Provider | Provision input | List input |
+| --- | --- | --- |
+| Fly | `{ appName, spec }` | `{ appName }` |
+| Render | `{ workspaceId, spec }` | `{ workspaceId }` |
+| Railway | `{ spec, workspaceId?, projectId?, environmentId? }` | `{ projectId, environmentId }` |
+| Firecracker | `{ spec }` | `{}` |
+
+### Archive hosting services
+
+`ArchiveHostingServices`, implemented by Railway and Render: `fetchWorkspaces`,
+`provisionDatabase`, `fetchDatabaseReadiness`, `provisionService`, `fetchServiceReadiness`,
+`fetchServiceFailureStatus`, `deployImage`, `restoreImage`, `fetchImageDeployStatus`,
+`destroyService`. A deployment the provider reports as failed is `ApiError('provider_failed')` with
+the provider's status in `detail`.
 
 ## Railway (`src/railway/`)
 
+GraphQL over `RAILWAY_API_URL`; every operation declares `response: 'graphql'` and reads Railway's
+errors with `railwayGraphqlErrorCode`.
+
+| Root field | Key | What it does |
+| --- | --- | --- |
+| `apiToken.workspaces` | `workspaces.list` | The workspaces the token reaches. |
+| `projects` | `projects.list` | One page of a workspace's projects with their environments. |
+| `projectCreate` | `projects.create` | Create a project with a default environment. |
+| `projectScheduleDelete` | `projects.scheduleDelete` | Schedule a project for deletion. |
+| `project.environments` | `environments.list` | One page of a project's environments. |
+| `environmentRename` | `environments.rename` | Rename an environment. |
+| `project.services` | `services.list` | One page of a project's services. |
+| `serviceCreate` | `services.create` | Create a service in an environment. |
+| `service` | `services.read` | A service's project. |
+| `serviceUpdate` | `services.rename` | Rename a service. |
+| `serviceDelete` | `services.delete` | Delete a service. |
+| `serviceInstance` | `serviceInstances.read` | Latest deployment, domains and source repo of a service in an environment. |
+| `serviceInstanceUpdate` | `serviceInstances.update` | Change a service instance's source, healthcheck, root directory or commands. |
+| `serviceInstanceDeployV2` | `serviceInstances.deploy` | Deploy, optionally pinned to a `commitSha`; answers the deployment id. |
+| `serviceInstanceDeploy` | `serviceInstances.deployLatestCommit` | Deploy the connected repository's latest commit. |
+| `deploymentTriggers` | `deploymentTriggers.list` | One page of a service's deploy triggers. |
+| `deploymentTriggerCreate` | `deploymentTriggers.create` | Create a GitHub deploy trigger for a branch. |
+| `deployment` | `deployments.read` | A deployment's status. |
+| `deploymentStop` | `deployments.stop` | Stop a deployment. |
+| `project.volumes` | `volumes.list` | One page of a project's volumes. |
+| `environment.volumeInstances` | `volumeInstances.list` | One page of an environment's volume mounts. |
+| `volumeCreate` | `volumes.create` | Mount a new volume on a service. |
+| `volumeUpdate` | `volumes.rename` | Rename a volume. |
+| `variables` | `variables.read` | A service instance's unrendered variables. |
+| `variableCollectionUpsert` | `variables.upsert` | Upsert variables, skipping the deploy by default. |
+| `serviceDomainCreate` | `serviceDomains.create` | Create a service domain on an optional port. |
+| `project.buckets` | `buckets.list` | A project's S3-compatible buckets. |
+| `bucketCreate` | `buckets.create` | Create a bucket. |
+| `bucketS3Credentials` | `bucketCredentials.read` | A bucket's S3 credentials; `provider_failed` until Railway has made them. |
+
 | Verb | Name | What it does |
 | --- | --- | --- |
-| send | `sendRailwayGraphql` | Executes a Railway GraphQL query or mutation and translates GraphQL errors and extension codes into `InfraError`. |
-| fetch | `fetchRailwayWorkspaces` | Lists the workspaces accessible to a Railway API token. |
-| fetch | `fetchRailwayProjectByName` | Paginates a workspace's Railway projects to find one matching a name. |
-| create | `createRailwayProject` | Creates a new Railway project in a workspace with a default environment. |
-| ensure | `ensureRailwayProject` | Reuses existing IDs, looks up environments when only `projectId` is known, or adopts/creates a Railway project and its primary environment. |
-| fetch | `fetchRailwayProjectEnvironments` | Paginates all environments belonging to a Railway project. |
-| rename | `renameRailwayEnvironment` | Renames a Railway environment by ID. |
-| ensure | `ensureRailwayService` | Paginates a project's services to find a named service or creates it in the target environment. |
-| rename | `renameRailwayService` | Renames a Railway service by ID. |
-| update | `updateRailwayServiceInstance` | Updates a Railway service instance's source, healthcheck, root directory, or commands. |
-| fetch | `fetchRailwayServiceGitHubConnectionStatus` | Checks whether a Railway service instance has a connected GitHub repository source. |
-| connect | `connectRailwayServiceToGitHub` | Links a Railway service instance to a GitHub repo and ensures an auto-deploy trigger for the branch. |
-| fetch | `fetchRailwayProjectVolumes` | Paginates all volumes belonging to a Railway project. |
-| ensure | `ensureRailwayVolume` | Ensures a Railway service has a volume mounted at a specific `mountPath` in the target environment. |
-| rename | `renameRailwayVolume` | Renames a Railway volume by ID. |
-| fetch | `fetchRailwayServiceVariables` | Fetches unrendered environment variables for a Railway service instance. |
-| upsert | `upsertRailwayServiceVariables` | Upserts environment variables on a Railway service instance. |
-| fetch | `fetchRailwayServiceInstance` | Fetches latest deployment status, domains, and source repo for a Railway service instance. |
-| deploy | `deployRailwayServiceInstance` | Triggers a `serviceInstanceDeployV2` deployment (optionally pinned to a `commitSha`) and returns the new deployment ID. |
-| deploy | `deployRailwayServiceLatestCommit` | Triggers a `serviceInstanceDeploy` mutation to deploy the latest commit of a connected repository. |
-| fetch | `fetchRailwayDeploymentStatus` | Fetches the current status string of a Railway deployment by ID. |
-| stop | `stopRailwayDeployment` | Stops a running Railway deployment by ID. |
-| ensure | `ensureRailwayServiceDomain` | Reuses an existing Railway service domain or creates one targeting the optional port. |
-| fetch | `fetchRailwayProjectBuckets` | Lists S3-compatible buckets attached to a Railway project. |
-| create | `createRailwayBucket` | Creates an S3-compatible bucket in a Railway project. |
-| ensure | `ensureRailwayBucket` | Finds an existing named Railway bucket in a project or creates one. |
-| fetch | `fetchRailwayBucketCredentials` | Fetches S3 access credentials and endpoint for a Railway bucket in an environment. |
-| delete | `deleteRailwayService` | Deletes a Railway service by ID, ignoring `not_found`. |
-| schedule | `scheduleRailwayProjectDelete` | Schedules a Railway project for deletion by ID, ignoring `not_found`. |
+| make | `makeRailwayClient` | Make the client for Railway: `RAILWAY_API_URL` (or a given `baseUrl`), bearer auth over a token source, an optional `send`. |
+| read | `railwayGraphqlErrorCode` | Read an api-client error code out of one Railway GraphQL error: a throttling or bad-token message first (Railway sends those as `BAD_USER_INPUT`), then `extensions.code`, then the message. |
+| fetch | `fetchRailwayProjectByName` | Walk a workspace's projects for the one with a name. |
+| fetch | `fetchRailwayProjectEnvironments` | Every environment of a project. |
+| fetch | `fetchRailwayProjectVolumes` | Every volume of a project. |
+| ensure | `ensureRailwayProject` | Keep the ids given, find the production environment of a known project, or adopt or create a project by name and return its production environment. |
+| ensure | `ensureRailwayService` | Find a project's service by name or create it. |
+| ensure | `ensureRailwayVolume` | Mount a volume at a path unless the service already has one there. |
+| ensure | `ensureRailwayServiceDomain` | Keep a service's first domain or create one. |
+| ensure | `ensureRailwayBucket` | Find a project's bucket by name or create it. |
+| connect | `connectRailwayServiceToGitHub` | Point a service instance at a repository and add the branch's deploy trigger unless it exists. |
 
-Drivers and constants: `RAILWAY_API_URL`, `RAILWAY_DATABASE_SERVICE`, `RAILWAY_ARCHIVE_SERVICE`,
-`railwayArchiveDriver`, `railwayInfrastructureResourceDriver`.
+Services and constants: `RAILWAY_API_URL`, `RAILWAY_DATABASE_SERVICE`, `RAILWAY_ARCHIVE_SERVICE`,
+`railwayOperations`, `railwayInfrastructureResourceServices`, `railwayArchiveHostingServices`.
 
 ## Render (`src/render/`)
 
+REST over `RENDER_API_URL`. A list operation answers `{ items, nextCursor }`.
+
+| Key | Request | What it does |
+| --- | --- | --- |
+| `owners.list` | `GET owners` | One page of the workspaces the token reaches. |
+| `postgres.list` | `GET postgres` | One page of Postgres instances, by name and owner. |
+| `postgres.create` | `POST postgres` | Create a Postgres instance. |
+| `postgres.read` | `GET postgres/:postgresId` | A Postgres instance and its status. |
+| `postgres.readConnectionInfo` | `GET postgres/:postgresId/connection-info` | Its internal connection string. |
+| `postgres.delete` | `DELETE postgres/:postgresId` | Delete it. |
+| `services.list` | `GET services` | One page of services, by name and owner. |
+| `services.create` | `POST services` | Create an image-backed web service or background worker. |
+| `services.read` | `GET services/:serviceId` | A service. |
+| `services.update` | `PATCH services/:serviceId` | Change a service's image. |
+| `services.suspend` | `POST services/:serviceId/suspend` | Suspend it. |
+| `services.resume` | `POST services/:serviceId/resume` | Resume it. |
+| `services.delete` | `DELETE services/:serviceId` | Delete it. |
+| `deploys.list` | `GET services/:serviceId/deploys` | One page of a service's deploys, newest first. |
+| `deploys.create` | `POST services/:serviceId/deploys` | Deploy an image. |
+| `deploys.read` | `GET services/:serviceId/deploys/:deployId` | A deploy's status. |
+
 | Verb | Name | What it does |
 | --- | --- | --- |
-| send | `sendRenderRequest` | Sends a Render REST API request with bearer authentication. |
-| delete | `deleteRenderResource` | Deletes a Render REST resource, ignoring `not_found`. |
-| fetch | `fetchRenderOwners` | Paginates all Render owners (workspaces) accessible to an API token with repeated-cursor loop protection. |
-| look up | `renderPlanForMemoryMb` | Maps a requested memory size in MB to the smallest Render service plan tier (`starter` through `pro_ultra`). |
+| make | `makeRenderClient` | Make the client for Render: `RENDER_API_URL` (or a given `baseUrl`), bearer auth over a token source, an optional `send`. |
+| read | `renderPlanForMemoryMb` | The smallest Render plan tier (`starter` through `pro_ultra`) that fits a memory size. |
 
-Drivers and constants: `RENDER_API_URL`, `RENDER_REGION`, `RENDER_DATABASE_PLAN`,
+Services and constants: `RENDER_API_URL`, `RENDER_REGION`, `RENDER_DATABASE_PLAN`,
 `RENDER_SERVICE_PLAN`, `RENDER_PLAN_TIERS`, `RENDER_FAILED_DEPLOY_STATUSES`,
-`RENDER_ENDED_DEPLOY_STATUSES`, `renderArchiveDriver`, `renderInfrastructureResourceDriver`.
+`RENDER_ENDED_DEPLOY_STATUSES`, `renderOperations`, `renderInfrastructureResourceServices`,
+`renderArchiveHostingServices`.
 
 ## Fly.io Machines (`src/fly/`)
 
+REST over `FLY_MACHINES_API_URL`.
+
+| Key | Request | What it does |
+| --- | --- | --- |
+| `machines.list` | `GET apps/:appName/machines` | An app's Machines. |
+| `machines.read` | `GET apps/:appName/machines/:machineId` | A Machine with its config and event timeline. |
+| `machines.create` | `POST apps/:appName/machines` | Create a Machine from its config (guest, mounts, services, checks, metadata). |
+| `machines.suspend` | `POST apps/:appName/machines/:machineId/suspend` | Suspend it to a memory snapshot. |
+| `machines.start` | `POST apps/:appName/machines/:machineId/start` | Start it. |
+| `machines.wait` | `GET apps/:appName/machines/:machineId/wait` | Wait for a state, up to a timeout of at most 60 seconds. |
+| `machines.destroy` | `DELETE apps/:appName/machines/:machineId` | Destroy it, with `force` if asked. |
+
 | Verb | Name | What it does |
 | --- | --- | --- |
-| send | `sendFlyRequest` | Sends a Fly.io Machines REST API request with bearer authentication. |
+| make | `makeFlyClient` | Make the client for Fly: `FLY_MACHINES_API_URL` (or a given `baseUrl`), bearer auth over a token source, an optional `send`. |
 
-Drivers and constants: `FLY_MACHINES_API_URL`, `FLY_SUSPEND_MAX_MEMORY_MB`, `flyInfrastructureResourceDriver`.
+Services and constants: `FLY_MACHINES_API_URL`, `FLY_SUSPEND_MAX_MEMORY_MB` (suspend refuses a
+Machine above it), `flyOperations`, `flyInfrastructureResourceServices`.
 
 ## Firecracker (`src/firecracker/`)
 
+The VMM's control API, over a Unix socket (`makeUnixSocketSend`) or an HTTP URL. Drive and
+interface ids must match `/^[A-Za-z0-9._-]+$/` without a dot pair.
+
+| Key | Request | What it does |
+| --- | --- | --- |
+| `instance.read` | `GET /` | The instance id, state and VMM version. |
+| `machineConfig.set` | `PUT machine-config` | vCPUs, memory, SMT and dirty-page tracking. |
+| `bootSource.set` | `PUT boot-source` | Kernel image and boot arguments. |
+| `drives.set` | `PUT drives/:driveId` | Attach a drive. |
+| `networkInterfaces.set` | `PUT network-interfaces/:ifaceId` | Attach a network interface. |
+| `actions.run` | `PUT actions` | `InstanceStart`, `SendCtrlAltDel` or `FlushMetrics`. |
+| `vm.setState` | `PATCH vm` | Pause or resume. |
+| `snapshots.create` | `PUT snapshot/create` | Write a full or diff snapshot. |
+| `snapshots.load` | `PUT snapshot/load` | Restore from a snapshot, resuming if asked. |
+
 | Verb | Name | What it does |
 | --- | --- | --- |
-| send | `sendFirecrackerRequest` | Sends a Firecracker VMM control-plane request over Unix domain socket or HTTP URL. |
+| make | `makeFirecrackerClient` | Make the client for a VMM: `{ socketPath }` sends over the socket under `FIRECRACKER_DEFAULT_BASE_URL`; `{ baseUrl, send? }` sends over HTTP. Bearer auth when a token is given. |
 
-Drivers and constants: `FIRECRACKER_DEFAULT_BASE_URL`, `firecrackerInfrastructureResourceDriver`.
+Services and constants: `FIRECRACKER_DEFAULT_BASE_URL`, `firecrackerOperations`,
+`firecrackerInfrastructureResourceServices`.
 
 ## Infrastructure resource lifecycle, staggered wakes, and cost projection (`src/lifecycle/`)
 
+Pure functions with no I/O. Bad input throws `RangeError`.
+
 | Verb | Name | What it does |
 | --- | --- | --- |
-| look up | `defaultInfrastructureResourceLifecyclePolicy` | Returns the default lifecycle and wind-down policy for a generic `InfrastructureResourceClass` (`warm-interactive`, `warm-pool`, `batch-worker`, `ephemeral-session`, `always-on`). |
-| evaluate | `evaluateInfrastructureResourceLifecycle` | Deterministically decides the next lifecycle action (`none`, `prewarm`, `drain`, `suspend`, `terminate`, `recycle`) from an infrastructure resource snapshot, timestamp, and policy. |
-| plan | `planStaggeredWakes` | Deduplicates and partitions concurrent wake requests into immediate launches and monotonically spaced/deferred launches to prevent thundering herds. |
-| project | `projectHostingMonthlyCost` | Projects raw provider COGS and marked-up monthly hosting price from active/suspended hours, memory, vCPUs, and rootfs size. |
+| read | `defaultInfrastructureResourceLifecyclePolicy` | The default lifecycle and wind-down policy for a generic `InfrastructureResourceClass` (`warm-interactive`, `warm-pool`, `batch-worker`, `ephemeral-session`, `always-on`). |
+| evaluate | `evaluateInfrastructureResourceLifecycle` | Decide the next lifecycle action (`none`, `prewarm`, `drain`, `suspend`, `terminate`, `recycle`) from an infrastructure resource snapshot, timestamp, and policy. |
+| plan | `planStaggeredWakes` | Deduplicate and partition concurrent wake requests into immediate launches and spaced, deferred launches so wakes never stampede. |
+| project | `projectHostingMonthlyCost` | Project raw provider cost and marked-up monthly hosting price from active and suspended hours, memory, vCPUs, and rootfs size. |
 
 Constants: `INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES`, `INFRASTRUCTURE_RESOURCE_CLASSES`, `HOSTING_PRICING_RATES`.
 
@@ -112,17 +211,19 @@ Two state lists, not one: `InfrastructureResourceLifecycleState` is where Kingdo
 
 ## Exported Types
 
-`InfraErrorCode`, `InfraErrorDetails`, `InfraFetchOptions`, `ImplementedInfraProvider`,
-`PlannedInfraProvider`, `ArchiveHostingProvider`, `InfraProviderId`, `InfraIsolationKind`,
-`InfraBillingUnit`, `InfraProviderDescriptor`, `InfrastructureResourceCpuKind`, `InfrastructureResourceVolumeSpec`,
-`InfrastructureResourcePortSpec`, `InfrastructureResourceNetworkInterfaceSpec`, `InfrastructureResourceCredentials`, `InfrastructureResourceSpec`,
-`InfrastructureResourceHandle`, `InfrastructureResourceRuntimeState`, `InfrastructureResourceStatus`, `InfrastructureResourceUsage`, `InfrastructureResourceDriver`,
+`ImplementedInfraProvider`, `PlannedInfraProvider`, `ArchiveHostingProvider`, `InfraProviderId`,
+`InfraIsolationKind`, `InfraBillingUnit`, `InfraProviderDescriptor`,
+`InfrastructureResourceCpuKind`, `InfrastructureResourceVolumeSpec`,
+`InfrastructureResourcePortSpec`, `InfrastructureResourceNetworkInterfaceSpec`,
+`InfrastructureResourceSpec`, `InfrastructureResourceHandle`, `InfrastructureResourceRuntimeState`,
+`InfrastructureResourceStatus`, `InfrastructureResourceUsage`, `InfrastructureResourceServices`,
 `ArchiveDeploymentIds`, `ArchiveDeployment`, `HostingWorkspace`, `ImageDeployStatus`,
-`ArchiveHostingDriver`, `RailwayNamedResource`, `RailwayProjectSummary`,
+`ArchiveHostingServices`, `RailwayNamedResource`, `RailwayProjectSummary`,
 `RailwayServiceInstanceInfo`, `RailwayServiceInstanceUpdateInput`, `RailwayBucketCredentials`,
-`RenderPlanId`, `RenderPlanTier`, `RenderRequestInit`, `FlyRequestInit`, `FirecrackerTransport`,
-`FirecrackerRequestInit`, `InfrastructureResourceLifecycleState`, `InfrastructureResourceClass`, `WarmRetentionMode`,
-`WorkingHoursSchedule`, `InfrastructureResourceIdleAction`, `InfrastructureResourceLifecyclePolicy`,
-`InfrastructureResourceLifecyclePolicyOptions`, `InfrastructureResourceLifecycleSnapshot`, `InfrastructureResourceLifecycleAction`,
-`InfrastructureResourceLifecycleDecision`, `StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`,
-`DeferredWake`, `StaggeredWakePlan`, `HostingCostProjectionInput`, `HostingCostProjection`.
+`RenderPlanId`, `RenderPlanTier`, `InfrastructureResourceLifecycleState`,
+`InfrastructureResourceClass`, `WarmRetentionMode`, `WorkingHoursSchedule`,
+`InfrastructureResourceIdleAction`, `InfrastructureResourceLifecyclePolicy`,
+`InfrastructureResourceLifecyclePolicyOptions`, `InfrastructureResourceLifecycleSnapshot`,
+`InfrastructureResourceLifecycleAction`, `InfrastructureResourceLifecycleDecision`,
+`StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`, `DeferredWake`,
+`StaggeredWakePlan`, `HostingCostProjectionInput`, `HostingCostProjection`.

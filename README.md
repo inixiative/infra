@@ -1,28 +1,81 @@
 # `@inixiative/infra`
 
-Standalone MIT infrastructure and hosting drivers plus infrastructure resource lifecycle, wind-down, staggered wake, and monthly cost projection — zero runtime dependencies, pure TypeScript over standard Web `fetch` and `node:http` APIs.
+Hosting and infrastructure for Railway, Render, Fly.io Machines and Firecracker, built on
+[`@inixiative/api-client`](https://github.com/inixiative/api-client): each provider's API as atomic
+operations, the services composed from them, and a pure lifecycle engine for wind-down, staggered
+wake and cost projection. MIT.
+
+## The shape
+
+- An **operation** is one request to a provider, made with api-client's `makeApiOperation` and
+  called `(client, input, options?)`. Each provider declares its operations with
+  `defineApiOperations` and exports them as `<provider>Operations`, keyed by catalog key
+  (`machines.read`, `services.create`, `serviceInstances.deploy`).
+- A **service** runs several operations in order (Fly suspend reads the Machine for its memory,
+  suspends it and waits for the state). Services live in each provider's `services/` folder, take
+  the same `(client, input, options?)`, and are never operations.
+- The **client** is api-client's `{ baseUrl, auth?, send? }`. `make<Provider>Client({ token, baseUrl?,
+  send? })` builds one with the provider's base URL and bearer auth over an async token source the
+  caller may cache. Firecracker's client takes `{ socketPath }` and sends over the Unix socket
+  (`makeUnixSocketSend`), or `{ baseUrl, send? }` over HTTP. Recording, metering and rate limiting
+  are the caller's `send`.
+- **Options** are api-client's per call: `auth` (replaces the client's), `logger`, `retry`,
+  `signal`, `timeoutMs`. Services pass them to every operation they run.
+- **Errors** are api-client's `ApiError` (`provider_not_found`, `provider_rate_limited`,
+  `invalid_request`, …). There is no infra error class.
+
+```ts
+import { flyInfrastructureResourceServices, flyOperations, makeFlyClient } from '@inixiative/infra/fly';
+
+const fly = makeFlyClient({ token: async () => flyToken });
+
+const handle = await flyInfrastructureResourceServices.provisionInfrastructureResource(fly, {
+  appName: 'workers',
+  spec: { name: 'worker-1', image: 'ghcr.io/example/worker:1', memoryMb: 1024, vcpus: 1 },
+});
+await flyInfrastructureResourceServices.suspendInfrastructureResource(fly, handle, { logger });
+const machine = await flyOperations['machines.read'](fly, {
+  appName: 'workers',
+  machineId: handle.externalId,
+});
+```
 
 ## What lives here
 
-- **Core contracts (`src/core/`)**: `sendInfraRequest` (with `redirect: 'error'`, redacted error excerpts, and `node:http` Unix-socket fallback), `InfraError` (`retryable` + `unreachable`), `INFRA_PROVIDERS` capability registry (`railway`, `render`, `fly`, `firecracker`, plus planned descriptors for `aws`, `gcp`, `azure`), `InfrastructureResourceDriver`, and `ArchiveHostingDriver`.
-- **Railway (`src/railway/`)**: `sendRailwayGraphql`, paginated project/service/volume/domain/GitHub/bucket/deploy GraphQL helpers, `railwayArchiveDriver`, and `railwayInfrastructureResourceDriver`.
-- **Render (`src/render/`)**: `sendRenderRequest`, `fetchRenderOwners`, shared plan-tier table (`starter` through `pro_ultra`), `renderArchiveDriver`, and `renderInfrastructureResourceDriver`.
-- **Fly.io Machines (`src/fly/`)**: `sendFlyRequest` and `flyInfrastructureResourceDriver` (Firecracker microVMs with explicit `<= 2048 MB` suspend cap enforcement, suspend/wake wait polling, HTTP health checks, and reconciled event-timeline usage).
-- **Firecracker (`src/firecracker/`)**: `sendFirecrackerRequest` and `firecrackerInfrastructureResourceDriver` over Unix domain socket or HTTP control plane (boot config, `track_dirty_pages` snapshot create/load, pause/resume, state-checked destroy).
-- **Lifecycle engine (`src/lifecycle/`)**: deterministic zero-I/O state evaluation for generic profiles (`warm-interactive`, `warm-pool`, `batch-worker`, `ephemeral-session`, `always-on`), thundering-herd prevention (`planStaggeredWakes`), and raw COGS + managed-markup projection (`projectHostingMonthlyCost`).
+- **Core (`src/core/`)**: the contracts (`InfrastructureResourceServices`,
+  `ArchiveHostingServices`, specs, handles, statuses), the provider capability registry
+  (`INFRA_PROVIDERS`), `makeUnixSocketSend`, `ignoreNotFound`, and the Archive deployment constants.
+- **Registries (`src/`)**: `infrastructureResourceServicesByProvider` holds every implemented
+  provider's seven infrastructure resource services and `archiveHostingServicesByProvider` every
+  archive host's services, each checked with `satisfies` so a provider missing one does not compile.
+- **Railway (`src/railway/`)**: GraphQL operations (`response: 'graphql'`, Railway's error codes read
+  by `railwayGraphqlErrorCode`), the compositions template's `init/` uses (`ensureRailwayProject`,
+  `ensureRailwayService`, `ensureRailwayVolume`, `connectRailwayServiceToGitHub`, …), and the
+  infrastructure resource and archive hosting services.
+- **Render (`src/render/`)**: REST operations, the plan-tier table, and the infrastructure resource
+  and archive hosting services.
+- **Fly.io Machines (`src/fly/`)**: REST operations and the infrastructure resource services
+  (suspend refuses a Machine over `FLY_SUSPEND_MAX_MEMORY_MB`, waits for each state, and reads usage
+  from the Machine's event timeline).
+- **Firecracker (`src/firecracker/`)**: the VMM control API (boot config, drives, network
+  interfaces, `track_dirty_pages` snapshots, pause and resume) and the infrastructure resource
+  services.
+- **Lifecycle (`src/lifecycle/`)**: deterministic, no-I/O state evaluation for generic profiles
+  (`warm-interactive`, `warm-pool`, `batch-worker`, `ephemeral-session`, `always-on`), staggered
+  wakes (`planStaggeredWakes`), and raw cost plus managed markup (`projectHostingMonthlyCost`).
 
 ## Naming & vocabulary
 
-Every exported symbol across all six entry points is cataloged in [docs/VERBS.md](docs/VERBS.md) and enforced by `tests/verbs.test.ts`.
-- `fetch*` for I/O reads; noun phrases for pure in-memory lookups (no `get*`).
-- `send*` for low-level HTTP/GraphQL/socket calls.
-- Error codes are `snake_case`; functions and methods are `camelCase`.
+Every exported symbol across the six entry points is listed in [docs/VERBS.md](docs/VERBS.md),
+with every operation's key, and `tests/verbs.test.ts` holds the list to the code.
+
+- One named export per file, the file named after it; barrels and contract files are the exception.
+- `fetch*` for I/O reads, noun phrases for in-memory reads, `make*` for what hands back a client or
+  a `send`, `ensure*` for find-or-create.
+- Error codes are api-client's `snake_case` codes; functions are `camelCase`.
 
 ## Development
 
 ```bash
-bun run typecheck
-bun run lint
-bun test
-bun run build
+bun run check   # typecheck, lint, build, test
 ```

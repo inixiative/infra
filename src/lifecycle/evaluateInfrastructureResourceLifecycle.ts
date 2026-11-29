@@ -1,5 +1,4 @@
-import { InfraError } from '../core/infraError.ts';
-import { infraProviderDescriptor } from '../core/providers.ts';
+import { infraProviderDescriptor } from '../core/infraProviderDescriptor.ts';
 import { defaultInfrastructureResourceLifecyclePolicy } from './lifecyclePolicy.ts';
 import type {
   InfrastructureResourceLifecycleDecision,
@@ -17,40 +16,38 @@ const DAY_MS = 24 * HOUR_MS;
 
 const assertFiniteNumber = (value: number, name: string): void => {
   if (!Number.isFinite(value)) {
-    throw new InfraError('invalid_request', `${name} must be a finite number (got ${value})`);
+    throw new RangeError(`${name} must be a finite number (got ${value})`);
   }
 };
 
 const assertNonNegativeFinite = (value: number, name: string): void => {
   if (!Number.isFinite(value) || value < 0) {
-    throw new InfraError('invalid_request', `${name} must be a finite number >= 0 (got ${value})`);
+    throw new RangeError(`${name} must be a finite number >= 0 (got ${value})`);
   }
 };
 
 const assertNonNegativeInteger = (value: number, name: string): void => {
   if (!Number.isInteger(value) || value < 0) {
-    throw new InfraError('invalid_request', `${name} must be an integer >= 0 (got ${value})`);
+    throw new RangeError(`${name} must be an integer >= 0 (got ${value})`);
   }
 };
 
 const assertPositiveOptional = (value: number | null | undefined, name: string): void => {
   if (value === null || value === undefined) return;
   if (!Number.isFinite(value) || value <= 0) {
-    throw new InfraError('invalid_request', `${name} must be a finite number > 0 (got ${value})`);
+    throw new RangeError(`${name} must be a finite number > 0 (got ${value})`);
   }
 };
 
 const validateWorkingHoursSchedule = (schedule: WorkingHoursSchedule): void => {
   assertFiniteNumber(schedule.timezoneOffsetMinutes, 'workingHoursPrewarm.timezoneOffsetMinutes');
   if (!Number.isFinite(schedule.startHour) || schedule.startHour < 0 || schedule.startHour >= 24) {
-    throw new InfraError(
-      'invalid_request',
+    throw new RangeError(
       `workingHoursPrewarm.startHour must be in [0, 24) (got ${schedule.startHour})`,
     );
   }
   if (!Number.isFinite(schedule.endHour) || schedule.endHour < 0 || schedule.endHour > 24) {
-    throw new InfraError(
-      'invalid_request',
+    throw new RangeError(
       `workingHoursPrewarm.endHour must be in [0, 24] (got ${schedule.endHour})`,
     );
   }

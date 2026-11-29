@@ -1,0 +1,32 @@
+import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { renderServiceSchema } from '../renderServiceSchema.ts';
+
+export const createRenderService = makeApiOperation({
+  key: 'services.create',
+  idempotent: false,
+  response: 'json',
+  input: z.object({
+    type: z.enum(['web_service', 'background_worker']),
+    name: z.string().min(1),
+    ownerId: z.string().min(1),
+    image: z.object({ ownerId: z.string().min(1), imagePath: z.string().min(1) }),
+    envVars: z.array(z.object({ key: z.string().min(1), value: z.string() })),
+    serviceDetails: z.object({
+      runtime: z.literal('image'),
+      plan: z.string().min(1),
+      region: z.string().min(1),
+      healthCheckPath: z.string().optional(),
+      disk: z
+        .object({
+          name: z.string().min(1),
+          mountPath: z.string().min(1),
+          sizeGB: z.number().int().positive(),
+        })
+        .optional(),
+    }),
+  }),
+  toRequest: (body) => ({ path: 'services', method: 'POST', body }),
+  parse: ({ body }) =>
+    z.object({ service: renderServiceSchema, deployId: z.string().optional() }).parse(body),
+});

@@ -1,7 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { firecrackerInfrastructureResourceDriver } from '../src/index.ts';
+import {
+  firecrackerInfrastructureResourceServices as firecracker,
+  firecrackerOperations,
+  makeFirecrackerClient,
+} from '../src/index.ts';
 
 type VmState = {
   id: string;
@@ -89,10 +93,9 @@ const handleFirecrackerRequest = async (vm: VmState, request: Request): Promise<
 };
 
 let httpVm = createVmState();
-const httpServer = Bun.serve({
-  port: 0,
-  hostname: '127.0.0.1',
-  fetch: (request) => handleFirecrackerRequest(httpVm, request),
+const httpClient = makeFirecrackerClient({
+  baseUrl: 'http://firecracker.test',
+  send: (request) => handleFirecrackerRequest(httpVm, request),
 });
 
 let unixVm = createVmState();
@@ -103,21 +106,18 @@ const unixServer = Bun.serve({
 });
 
 afterAll(() => {
-  httpServer.stop(true);
   unixServer.stop(true);
 });
 
-describe('firecrackerInfrastructureResourceDriver', () => {
+describe('firecrackerInfrastructureResourceServices', () => {
   beforeEach(() => {
     httpVm = createVmState();
     unixVm = createVmState();
   });
 
   it('configures microVM with track_dirty_pages, snapshots, loads snapshot, checks unmetered usage, and state-guards destroy', async () => {
-    const credentials = { apiUrl: `http://127.0.0.1:${httpServer.port}/` };
-    const handle = await firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(
-      credentials,
-      {
+    const handle = await firecracker.provisionInfrastructureResource(httpClient, {
+      spec: {
         name: 'worker-fc-1',
         image: '/var/lib/firecracker/rootfs.ext4',
         memoryMb: 1536,
@@ -129,15 +129,11 @@ describe('firecrackerInfrastructureResourceDriver', () => {
           mountPath: '/workspace',
           hostPath: '/var/lib/firecracker/work.ext4',
         },
-        networkInterface: {
-          ifaceId: 'eth0',
-          hostDevName: 'tap0',
-          guestMac: 'AA:FC:00:00:00:01',
-        },
+        networkInterface: { ifaceId: 'eth0', hostDevName: 'tap0', guestMac: 'AA:FC:00:00:00:01' },
         snapshotPath: '/snapshots/fc-vm-1.snap',
         memFilePath: '/snapshots/fc-vm-1.mem',
       },
-    );
+    });
 
     expect(handle.externalId).toBe('fc-vm-1');
     expect(httpVm.machineConfig).toMatchObject({ track_dirty_pages: true });
@@ -154,144 +150,81 @@ describe('firecrackerInfrastructureResourceDriver', () => {
       'GET /',
     ]);
 
-    const suspendedHandle =
-      await firecrackerInfrastructureResourceDriver.suspendInfrastructureResource(
-        credentials,
-        handle,
-      );
+    const suspendedHandle = await firecracker.suspendInfrastructureResource(httpClient, handle);
     expect(suspendedHandle.snapshotPath).toBe('/snapshots/fc-vm-1.snap');
     expect(httpVm.snapshots).toHaveLength(1);
 
-    // destroyInfrastructureResource on Paused VM does NOT send SendCtrlAltDel
-    await firecrackerInfrastructureResourceDriver.destroyInfrastructureResource(
-      credentials,
-      suspendedHandle,
-    );
+    await firecracker.destroyInfrastructureResource(httpClient, suspendedHandle);
     expect(httpVm.actions).not.toContain('SendCtrlAltDel');
 
-    // Resume from Paused state uses PATCH /vm Resumed
-    await firecrackerInfrastructureResourceDriver.wakeInfrastructureResource(
-      credentials,
-      suspendedHandle,
+    await firecracker.wakeInfrastructureResource(httpClient, suspendedHandle);
+    expect((await firecracker.fetchInfrastructureResourceStatus(httpClient, handle)).state).toBe(
+      'running',
     );
-    expect(
-      (
-        await firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
-          credentials,
-          handle,
-        )
-      ).state,
-    ).toBe('running');
 
-    // Cold restore from Not started uses PUT /snapshot/load with track_dirty_pages (never deprecated enable_diff_snapshots)
     httpVm.state = 'Not started';
-    await firecrackerInfrastructureResourceDriver.wakeInfrastructureResource(
-      credentials,
-      suspendedHandle,
-    );
-    expect(httpVm.snapshotLoads[0]).toMatchObject({
-      track_dirty_pages: true,
-      resume_vm: true,
-    });
+    await firecracker.wakeInfrastructureResource(httpClient, suspendedHandle);
+    expect(httpVm.snapshotLoads[0]).toMatchObject({ track_dirty_pages: true, resume_vm: true });
     expect(httpVm.snapshotLoads[0]).not.toHaveProperty('enable_diff_snapshots');
 
-    const usage = await firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceUsage(
-      credentials,
-      handle,
-    );
+    const usage = await firecracker.fetchInfrastructureResourceUsage(httpClient, handle);
     expect(usage).toMatchObject({ activeSeconds: 0, suspendedSeconds: 0, metered: false });
 
-    // destroyInfrastructureResource on Running VM sends SendCtrlAltDel
-    await firecrackerInfrastructureResourceDriver.destroyInfrastructureResource(
-      credentials,
-      handle,
-    );
+    expect(await firecracker.fetchInfrastructureResources(httpClient, {})).toEqual([
+      expect.objectContaining({ provider: 'firecracker', externalId: 'fc-vm-1', state: 'running' }),
+    ]);
+
+    await firecracker.destroyInfrastructureResource(httpClient, handle);
     expect(httpVm.actions).toContain('SendCtrlAltDel');
-    expect(
-      (
-        await firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
-          credentials,
-          handle,
-        )
-      ).state,
-    ).toBe('stopped');
+    expect((await firecracker.fetchInfrastructureResourceStatus(httpClient, handle)).state).toBe(
+      'stopped',
+    );
   });
 
-  it('rejects path traversal IDs, rootfs volume clobbering, missing hostPath, and egressAllowlist', async () => {
-    const credentials = { apiUrl: `http://127.0.0.1:${httpServer.port}` };
-
+  it('rejects path traversal IDs, rootfs volume clobbering, missing hostPath, and egressAllowlist before any request', async () => {
+    const spec = { image: '/images/rootfs.ext4', memoryMb: 1024, vcpus: 1 };
+    const refused = [
+      { ...spec, name: '../escape' },
+      {
+        ...spec,
+        name: 'clobber-rootfs',
+        volume: { name: 'rootfs', mountPath: '/d', hostPath: '/x' },
+      },
+      { ...spec, name: 'missing-hostpath', volume: { name: 'data', mountPath: '/data' } },
+      { ...spec, name: 'bad-iface', networkInterface: { ifaceId: 'a/b', hostDevName: 'tap0' } },
+      { ...spec, name: 'egress-blocked', egressAllowlist: ['api.example.com'] },
+    ];
+    for (const each of refused) {
+      await expect(
+        firecracker.provisionInfrastructureResource(httpClient, { spec: each }),
+      ).rejects.toMatchObject({ code: 'invalid_request' });
+    }
     await expect(
-      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
-        name: '../escape',
-        image: '/images/rootfs.ext4',
-        memoryMb: 1024,
-        vcpus: 1,
-      }),
-    ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
-
-    await expect(
-      firecrackerInfrastructureResourceDriver.suspendInfrastructureResource(credentials, {
+      firecracker.suspendInfrastructureResource(httpClient, {
         provider: 'firecracker',
         externalId: 'bad/id',
       }),
-    ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
-
+    ).rejects.toMatchObject({ code: 'invalid_request' });
     await expect(
-      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
-        name: 'clobber-rootfs',
-        image: '/images/rootfs.ext4',
-        memoryMb: 1024,
-        vcpus: 1,
-        volume: { name: 'rootfs', mountPath: '/data', hostPath: '/images/extra.ext4' },
+      firecrackerOperations['drives.set'](httpClient, {
+        drive_id: '..',
+        path_on_host: '/x',
+        is_root_device: false,
+        is_read_only: false,
       }),
-    ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
-
-    await expect(
-      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
-        name: 'missing-hostpath',
-        image: '/images/rootfs.ext4',
-        memoryMb: 1024,
-        vcpus: 1,
-        volume: { name: 'data', mountPath: '/data' },
-      }),
-    ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
-
-    await expect(
-      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
-        name: 'egress-blocked',
-        image: '/images/rootfs.ext4',
-        memoryMb: 1024,
-        vcpus: 1,
-        egressAllowlist: ['api.example.com'],
-      }),
-    ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
+    ).rejects.toMatchObject({ code: 'invalid_request' });
+    expect(httpVm.calls).toEqual([]);
   });
 
-  it('communicates directly over a Unix domain socket and validates transport', async () => {
-    const credentials = { unixSocketPath };
-    const handle = await firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(
-      credentials,
-      {
-        name: 'unix-fc-vm',
-        image: '/images/rootfs.ext4',
-        memoryMb: 1024,
-        vcpus: 1,
-      },
-    );
+  it('communicates directly over a Unix domain socket', async () => {
+    const unixClient = makeFirecrackerClient({ socketPath: unixSocketPath });
+    const handle = await firecracker.provisionInfrastructureResource(unixClient, {
+      spec: { name: 'unix-fc-vm', image: '/images/rootfs.ext4', memoryMb: 1024, vcpus: 1 },
+    });
     expect(handle.provider).toBe('firecracker');
     expect(unixVm.state).toBe('Running');
 
-    await firecrackerInfrastructureResourceDriver.suspendInfrastructureResource(
-      credentials,
-      handle,
-    );
+    await firecracker.suspendInfrastructureResource(unixClient, handle);
     expect(unixVm.state).toBe('Paused');
-
-    await expect(
-      firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
-        {},
-        { provider: 'firecracker', externalId: 'x' },
-      ),
-    ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
   });
 });
