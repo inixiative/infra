@@ -11,11 +11,12 @@ export const fetchRailwayServiceVariables = makeApiOperation({
     projectId: z.string().min(1),
     environmentId: z.string().min(1),
     serviceId: z.string().min(1),
+    unrendered: z.boolean().optional(),
   }),
-  toRequest: (variables) => ({
+  toRequest: ({ unrendered = false, ...ids }) => ({
     query:
-      'query($projectId: String!, $environmentId: String!, $serviceId: String) { variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId, unrendered: true) }',
-    variables,
+      'query($projectId: String!, $environmentId: String!, $serviceId: String, $unrendered: Boolean) { variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId, unrendered: $unrendered) }',
+    variables: { ...ids, unrendered },
   }),
   parse: ({ body }) =>
     z.object({ variables: z.record(z.string(), z.string()) }).parse(body).variables,

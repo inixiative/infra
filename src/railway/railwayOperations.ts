@@ -1,13 +1,16 @@
 import { defineApiOperations } from '@inixiative/api-client/operation';
 import { createRailwayBucket } from './operations/createRailwayBucket.ts';
 import { createRailwayDeploymentTrigger } from './operations/createRailwayDeploymentTrigger.ts';
+import { createRailwayEnvironment } from './operations/createRailwayEnvironment.ts';
 import { createRailwayProject } from './operations/createRailwayProject.ts';
 import { createRailwayService } from './operations/createRailwayService.ts';
 import { createRailwayServiceDomain } from './operations/createRailwayServiceDomain.ts';
 import { createRailwayVolume } from './operations/createRailwayVolume.ts';
+import { deleteRailwayEnvironment } from './operations/deleteRailwayEnvironment.ts';
 import { deleteRailwayService } from './operations/deleteRailwayService.ts';
 import { deployRailwayServiceInstance } from './operations/deployRailwayServiceInstance.ts';
 import { deployRailwayServiceLatestCommit } from './operations/deployRailwayServiceLatestCommit.ts';
+import { deployRailwayTemplate } from './operations/deployRailwayTemplate.ts';
 import { fetchRailwayBucketCredentials } from './operations/fetchRailwayBucketCredentials.ts';
 import { fetchRailwayBucketsPage } from './operations/fetchRailwayBucketsPage.ts';
 import { fetchRailwayDeployment } from './operations/fetchRailwayDeployment.ts';
@@ -18,8 +21,11 @@ import { fetchRailwayService } from './operations/fetchRailwayService.ts';
 import { fetchRailwayServiceInstance } from './operations/fetchRailwayServiceInstance.ts';
 import { fetchRailwayServicesPage } from './operations/fetchRailwayServicesPage.ts';
 import { fetchRailwayServiceVariables } from './operations/fetchRailwayServiceVariables.ts';
+import { fetchRailwayTemplate } from './operations/fetchRailwayTemplate.ts';
+import { fetchRailwayUserWorkspaces } from './operations/fetchRailwayUserWorkspaces.ts';
 import { fetchRailwayVolumeInstancesPage } from './operations/fetchRailwayVolumeInstancesPage.ts';
 import { fetchRailwayVolumesPage } from './operations/fetchRailwayVolumesPage.ts';
+import { fetchRailwayWorkflowStatus } from './operations/fetchRailwayWorkflowStatus.ts';
 import { fetchRailwayWorkspaces } from './operations/fetchRailwayWorkspaces.ts';
 import { renameRailwayEnvironment } from './operations/renameRailwayEnvironment.ts';
 import { renameRailwayService } from './operations/renameRailwayService.ts';
@@ -37,6 +43,8 @@ export const railwayOperations = defineApiOperations({
   'deploymentTriggers.list': fetchRailwayDeploymentTriggersPage,
   'deployments.read': fetchRailwayDeployment,
   'deployments.stop': stopRailwayDeployment,
+  'environments.create': createRailwayEnvironment,
+  'environments.delete': deleteRailwayEnvironment,
   'environments.list': fetchRailwayEnvironmentsPage,
   'environments.rename': renameRailwayEnvironment,
   'projects.create': createRailwayProject,
@@ -52,11 +60,15 @@ export const railwayOperations = defineApiOperations({
   'services.list': fetchRailwayServicesPage,
   'services.read': fetchRailwayService,
   'services.rename': renameRailwayService,
+  'templates.deploy': deployRailwayTemplate,
+  'templates.read': fetchRailwayTemplate,
+  'userWorkspaces.list': fetchRailwayUserWorkspaces,
   'variables.read': fetchRailwayServiceVariables,
   'variables.upsert': upsertRailwayServiceVariables,
   'volumeInstances.list': fetchRailwayVolumeInstancesPage,
   'volumes.create': createRailwayVolume,
   'volumes.list': fetchRailwayVolumesPage,
   'volumes.rename': renameRailwayVolume,
+  'workflows.read': fetchRailwayWorkflowStatus,
   'workspaces.list': fetchRailwayWorkspaces,
 });

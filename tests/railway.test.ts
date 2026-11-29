@@ -4,13 +4,16 @@ import {
   type ArchiveDeployment,
   connectRailwayServiceToGitHub,
   ensureRailwayBucket,
+  ensureRailwayDatabase,
   ensureRailwayProject,
   ensureRailwayVolume,
   makeBearerClient,
   railwayInfrastructureResourceServices as railway,
   railwayArchiveHostingServices as railwayArchive,
   railwayOperations,
+  waitForRailwayWorkflow,
 } from '../src/index.ts';
+import { stubSend } from './stubSend.ts';
 
 const FAKE_TOKEN = 'railway-test-token';
 
@@ -757,6 +760,226 @@ describe('railwayInfrastructureResourceServices and shared Railway services', ()
       expect(key).toBe(operation.definition.key);
       expect(operation.definition.response).toBe('graphql');
     }
-    expect(Object.keys(railwayOperations)).toHaveLength(29);
+    expect(Object.keys(railwayOperations)).toHaveLength(35);
+  });
+});
+
+describe('Railway operations template init uses in place of the CLI', () => {
+  type Graphql = { query: string; variables?: Record<string, unknown> };
+  const graphqlClient = (answer: (body: Graphql) => unknown) => {
+    const stub = stubSend((request) => Response.json({ data: answer(request.body as Graphql) }));
+    return {
+      bodies: () => stub.requests.map((request) => request.body as Graphql),
+      client: makeBearerClient({ baseUrl, token: async () => FAKE_TOKEN, send: stub.send }),
+    };
+  };
+
+  it('lists a user token’s workspaces through me, which apiToken refuses', async () => {
+    const { bodies, client } = graphqlClient(() => ({
+      me: { workspaces: [{ id: 'ws-1', name: 'Personal', plan: 'HOBBY' }] },
+    }));
+    expect(await railwayOperations['userWorkspaces.list'](client, {})).toEqual([
+      { id: 'ws-1', name: 'Personal' },
+    ]);
+    expect(bodies()[0]?.query).toBe('query { me { workspaces { id name } } }');
+  });
+
+  it('creates an environment, duplicating a source when given, and deletes one', async () => {
+    const { bodies, client } = graphqlClient(({ query }) =>
+      query.includes('environmentCreate')
+        ? { environmentCreate: { id: 'env-2', name: 'staging' } }
+        : { environmentDelete: true },
+    );
+    expect(
+      await railwayOperations['environments.create'](client, {
+        projectId: 'p-1',
+        name: 'staging',
+        sourceEnvironmentId: 'env-1',
+      }),
+    ).toEqual({ id: 'env-2', name: 'staging' });
+    await railwayOperations['environments.delete'](client, { environmentId: 'env-3' });
+    expect(bodies()).toEqual([
+      {
+        query:
+          'mutation($input: EnvironmentCreateInput!) { environmentCreate(input: $input) { id name } }',
+        variables: { input: { projectId: 'p-1', name: 'staging', sourceEnvironmentId: 'env-1' } },
+      },
+      {
+        query: 'mutation($id: String!) { environmentDelete(id: $id) }',
+        variables: { id: 'env-3' },
+      },
+    ]);
+    expect(railwayOperations['environments.create'].definition.timeoutMs).toBe(30_000);
+
+    const refused = graphqlClient(() => ({ environmentDelete: false }));
+    await expect(
+      railwayOperations['environments.delete'](refused.client, { environmentId: 'env-3' }),
+    ).rejects.toMatchObject({ code: 'provider_temporarily_unavailable' });
+  });
+
+  it('reads variables rendered unless asked for references', async () => {
+    const { bodies, client } = graphqlClient(() => ({
+      variables: { REDIS_URL: 'redis://default:pw@redis.railway.internal:6379' },
+    }));
+    const ids = { projectId: 'p-1', environmentId: 'env-1', serviceId: 's-1' };
+    expect(await railwayOperations['variables.read'](client, ids)).toEqual({
+      REDIS_URL: 'redis://default:pw@redis.railway.internal:6379',
+    });
+    await railwayOperations['variables.read'](client, { ...ids, unrendered: true });
+    expect(bodies()[0]?.query).toBe(
+      'query($projectId: String!, $environmentId: String!, $serviceId: String, $unrendered: Boolean) { variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId, unrendered: $unrendered) }',
+    );
+    expect(bodies().map((body) => body.variables?.unrendered)).toEqual([false, true]);
+  });
+
+  const redisTemplate = {
+    id: 'tpl-redis',
+    name: 'Redis',
+    serializedConfig: {
+      services: {
+        'svc-key': {
+          name: 'Redis',
+          source: { image: 'redis:8' },
+          variables: {
+            REDIS_PASSWORD: { defaultValue: '${{ secret(32) }}', isOptional: false },
+            REDISPORT: { defaultValue: '6379', isOptional: false },
+            NOTE: { isOptional: true },
+            GONE: null,
+          },
+        },
+      },
+    },
+  };
+
+  const databaseApi = (options: { workflow?: string[]; addServices?: number } = {}) => {
+    const services = [{ id: 's-api', name: 'api' }];
+    const workflow = [...(options.workflow ?? ['Running', 'Complete'])];
+    return graphqlClient(({ query, variables }) => {
+      if (query.includes('services(')) return { project: { services: pagedEdges(services, null) } };
+      if (query.includes('template(')) return { template: redisTemplate };
+      if (query.includes('templateDeployV2')) {
+        for (let index = 0; index < (options.addServices ?? 1); index++)
+          services.push({ id: `s-redis-${index}`, name: 'Redis' });
+        return { templateDeployV2: { projectId: 'p-1', workflowId: 'wf-1' } };
+      }
+      if (query.includes('workflowStatus'))
+        return { workflowStatus: { status: workflow.shift() ?? 'Complete', error: 'boom' } };
+      if (query.includes('serviceUpdate')) {
+        const service = services.find((candidate) => candidate.id === variables?.id);
+        if (service) service.name = String((variables?.input as { name: string }).name);
+        return { serviceUpdate: service };
+      }
+      return undefined;
+    });
+  };
+
+  it('adds a database from Railway’s template the way `railway add -d` does, then names it', async () => {
+    const { bodies, client } = databaseApi();
+    const input = {
+      projectId: 'p-1',
+      environmentId: 'env-1',
+      database: 'redis',
+      name: 'app-prod-redis',
+    } as const;
+    expect(await ensureRailwayDatabase(client, input, { intervalMs: 1 })).toEqual({
+      id: 's-redis-0',
+      name: 'app-prod-redis',
+    });
+    const sent = bodies();
+    expect(sent.map((body) => body.query)).toEqual([
+      'query($id: String!, $first: Int, $after: String) { project(id: $id) { services(first: $first, after: $after) { edges { node { id name } } pageInfo { hasNextPage endCursor } } } }',
+      'query($code: String!) { template(code: $code) { id name serializedConfig } }',
+      'mutation($input: TemplateDeployV2Input!) { templateDeployV2(input: $input) { projectId workflowId } }',
+      'query($workflowId: String!) { workflowStatus(workflowId: $workflowId) { status error } }',
+      'query($workflowId: String!) { workflowStatus(workflowId: $workflowId) { status error } }',
+      'query($id: String!, $first: Int, $after: String) { project(id: $id) { services(first: $first, after: $after) { edges { node { id name } } pageInfo { hasNextPage endCursor } } } }',
+      'mutation($id: String!, $input: ServiceUpdateInput!) { serviceUpdate(id: $id, input: $input) { id name } }',
+    ]);
+    expect(sent[1]?.variables).toEqual({ code: 'redis' });
+    expect(sent[2]?.variables).toEqual({
+      input: {
+        projectId: 'p-1',
+        environmentId: 'env-1',
+        templateId: 'tpl-redis',
+        serializedConfig: {
+          services: {
+            'svc-key': {
+              name: 'Redis',
+              source: { image: 'redis:8' },
+              variables: {
+                REDIS_PASSWORD: {
+                  defaultValue: '${{ secret(32) }}',
+                  isOptional: false,
+                  value: '${{ secret(32) }}',
+                },
+                REDISPORT: { defaultValue: '6379', isOptional: false, value: '6379' },
+                NOTE: { isOptional: true },
+                GONE: null,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const again = bodies().length;
+    expect(await ensureRailwayDatabase(client, input)).toEqual({
+      id: 's-redis-0',
+      name: 'app-prod-redis',
+    });
+    expect(bodies().length).toBe(again + 1);
+  });
+
+  it('refuses a database whose workflow failed, added nothing, or added more than one service', async () => {
+    const input = {
+      projectId: 'p-1',
+      environmentId: 'env-1',
+      database: 'redis',
+      name: 'r',
+    } as const;
+    await expect(
+      ensureRailwayDatabase(databaseApi({ workflow: ['Error'] }).client, input),
+    ).rejects.toMatchObject({ code: 'provider_deploy_failed', detail: 'boom' });
+    await expect(
+      ensureRailwayDatabase(databaseApi({ addServices: 0 }).client, input, { intervalMs: 1 }),
+    ).rejects.toMatchObject({ code: 'provider_failed' });
+    await expect(
+      ensureRailwayDatabase(databaseApi({ addServices: 2 }).client, input, { intervalMs: 1 }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('refuses a required template variable with no default and no value', async () => {
+    const { client } = graphqlClient(({ query }) =>
+      query.includes('services(')
+        ? { project: { services: pagedEdges([], null) } }
+        : {
+            template: {
+              id: 't',
+              name: 'Custom',
+              serializedConfig: {
+                services: { a: { variables: { TOKEN: { isOptional: false } } } },
+              },
+            },
+          },
+    );
+    await expect(
+      ensureRailwayDatabase(client, {
+        projectId: 'p-1',
+        environmentId: 'env-1',
+        database: 'postgres',
+        name: 'pg',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_request' });
+  });
+
+  it('waits for a workflow through NotFound and Running, and gives up at the deadline', async () => {
+    const { client } = graphqlClient(() => ({ workflowStatus: { status: 'Running' } }));
+    await expect(
+      waitForRailwayWorkflow(client, { workflowId: 'wf' }, { intervalMs: 5, waitMs: 12 }),
+    ).rejects.toMatchObject({ code: 'provider_temporarily_unavailable', providerStatus: 408 });
+    const statuses = ['NotFound', 'Running', 'Complete'];
+    const settled = graphqlClient(() => ({ workflowStatus: { status: statuses.shift() } }));
+    await waitForRailwayWorkflow(settled.client, { workflowId: 'wf' }, { intervalMs: 1 });
+    expect(statuses).toEqual([]);
   });
 });

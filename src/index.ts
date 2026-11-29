@@ -47,6 +47,7 @@ export { isRetryableInfraError } from './core/isRetryableInfraError.ts';
 export { makeBearerClient } from './core/makeBearerClient.ts';
 export { makeUnixSocketSend } from './core/makeUnixSocketSend.ts';
 export { PLANNED_INFRA_PROVIDERS } from './core/plannedInfraProviders.ts';
+export type { ReadyWaitOptions } from './core/readyWaitOptions.ts';
 export {
   FIRECRACKER_DEFAULT_BASE_URL,
   firecrackerInfrastructureResourceServices,
@@ -74,6 +75,7 @@ export {
   type InfisicalOrganization,
   type InfisicalProject,
   type InfisicalRailwaySync,
+  type InfisicalSecret,
   type InfisicalSecretImport,
   type InfisicalVercelSync,
   infisicalOperations,
@@ -119,7 +121,6 @@ export {
   type PlanetScaleDatabase,
   type PlanetScaleOrganization,
   type PlanetScalePassword,
-  type PlanetScaleReadyWaitOptions,
   type PlanetScaleRegion,
   type PlanetScaleRole,
   type PlanetScaleServiceToken,
@@ -132,10 +133,12 @@ export {
 export {
   connectRailwayServiceToGitHub,
   ensureRailwayBucket,
+  ensureRailwayDatabase,
   ensureRailwayProject,
   ensureRailwayService,
   ensureRailwayServiceDomain,
   ensureRailwayVolume,
+  fetchAllRailwayNodes,
   fetchRailwayProjectByName,
   RAILWAY_API_URL,
   RAILWAY_ARCHIVE_SERVICE,
@@ -148,6 +151,7 @@ export {
   railwayGraphqlErrorCode,
   railwayInfrastructureResourceServices,
   railwayOperations,
+  waitForRailwayWorkflow,
 } from './railway/index.ts';
 export {
   RENDER_API_URL,

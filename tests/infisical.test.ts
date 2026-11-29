@@ -69,6 +69,59 @@ describe('infisical operations', () => {
     expect(requests[0]?.query.get('secretPath')).toBe('/');
   });
 
+  it('lists a path’s secrets with values, references expanded and imports, the way `infisical secrets` does', async () => {
+    const { requests, client } = clientWith(() =>
+      Response.json({
+        secrets: [{ id: 's1', secretKey: 'VITE_APP', secretValue: 'web', type: 'shared' }],
+        imports: [
+          {
+            secretPath: '/shared',
+            environment: 'prod',
+            folderId: 'f1',
+            secrets: [{ secretKey: 'VITE_API_URL', secretValue: 'https://api.example.test' }],
+          },
+        ],
+      }),
+    );
+    expect(
+      await infisicalOperations['secrets.list'](client, {
+        projectId: project.id,
+        environment: 'prod',
+        secretPath: '/web',
+      }),
+    ).toEqual({
+      secrets: [{ secretKey: 'VITE_APP', secretValue: 'web' }],
+      imports: [
+        {
+          secretPath: '/shared',
+          environment: 'prod',
+          secrets: [{ secretKey: 'VITE_API_URL', secretValue: 'https://api.example.test' }],
+        },
+      ],
+    });
+    expect(calls(requests)).toEqual(['GET /api/v4/secrets']);
+    expect(Object.fromEntries(requests[0]?.query ?? [])).toEqual({
+      projectId: project.id,
+      environment: 'prod',
+      secretPath: '/web',
+      viewSecretValue: 'true',
+      expandSecretReferences: 'true',
+      recursive: 'false',
+      includeImports: 'true',
+    });
+
+    const bare = clientWith(() => Response.json({ secrets: [] }));
+    expect(
+      await infisicalOperations['secrets.list'](bare.client, {
+        projectId: project.id,
+        environment: 'prod',
+        includeImports: false,
+      }),
+    ).toEqual({ secrets: [], imports: [] });
+    expect(bare.requests[0]?.query.get('secretPath')).toBe('/');
+    expect(bare.requests[0]?.query.get('includeImports')).toBe('false');
+  });
+
   it('sets secrets as an upsert, the way `infisical secrets set` does', async () => {
     const { requests, client } = clientWith(() => Response.json({ secrets: [] }));
     await infisicalOperations['secrets.set'](client, {

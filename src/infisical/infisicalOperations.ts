@@ -18,6 +18,7 @@ import { fetchInfisicalRailwayConnections } from './operations/fetchInfisicalRai
 import { fetchInfisicalRailwaySyncs } from './operations/fetchInfisicalRailwaySyncs.ts';
 import { fetchInfisicalSecret } from './operations/fetchInfisicalSecret.ts';
 import { fetchInfisicalSecretImports } from './operations/fetchInfisicalSecretImports.ts';
+import { fetchInfisicalSecrets } from './operations/fetchInfisicalSecrets.ts';
 import { fetchInfisicalVercelConnections } from './operations/fetchInfisicalVercelConnections.ts';
 import { fetchInfisicalVercelSyncs } from './operations/fetchInfisicalVercelSyncs.ts';
 import { setInfisicalSecrets } from './operations/setInfisicalSecrets.ts';
@@ -38,6 +39,7 @@ export const infisicalOperations = defineApiOperations({
   'folders.create': createInfisicalFolder,
   'secretImports.list': fetchInfisicalSecretImports,
   'secretImports.create': createInfisicalSecretImport,
+  'secrets.list': fetchInfisicalSecrets,
   'secrets.read': fetchInfisicalSecret,
   'secrets.set': setInfisicalSecrets,
   'railwayConnections.list': fetchInfisicalRailwayConnections,
