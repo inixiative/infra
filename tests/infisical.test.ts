@@ -468,4 +468,17 @@ describe('fetchInfisicalCliToken', () => {
       code: 'provider_authentication_expired',
     });
   });
+
+  it('never lets a written secret value into an error', async () => {
+    const { client } = clientWith(() =>
+      Response.json({ message: 'secret value s3cr3t-value is invalid' }, { status: 400 }),
+    );
+    await expect(
+      infisicalOperations['secrets.set'](client, {
+        projectId: project.id,
+        environment: 'root',
+        secrets: [{ secretKey: 'API_KEY', secretValue: 's3cr3t-value' }],
+      }),
+    ).rejects.toMatchObject({ detail: 'secret value [redacted] is invalid' });
+  });
 });
