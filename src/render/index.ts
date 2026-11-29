@@ -1,4 +1,3 @@
-export { makeRenderClient } from './makeRenderClient.ts';
 export { RENDER_API_URL } from './renderApiUrl.ts';
 export type { RenderPlanId, RenderPlanTier } from './renderContracts.ts';
 export { RENDER_DATABASE_PLAN } from './renderDatabasePlan.ts';

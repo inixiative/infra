@@ -10,8 +10,10 @@ export const renameRailwayEnvironment = makeApiOperation({
   input: z.object({ environmentId: z.string().min(1), name: z.string().min(1) }),
   toRequest: ({ environmentId, name }) => ({
     query:
-      'mutation($id: String!, $name: String!) { environmentRename(id: $id, input: { name: $name }) }',
+      'mutation($id: String!, $name: String!) { environmentRename(id: $id, input: { name: $name }) { id } }',
     variables: { id: environmentId, name },
   }),
-  parse: ({ body }) => z.object({ environmentRename: z.boolean() }).parse(body).environmentRename,
+  parse: ({ body }) =>
+    z.object({ environmentRename: z.object({ id: z.string().min(1) }) }).parse(body)
+      .environmentRename,
 });

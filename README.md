@@ -14,23 +14,25 @@ wake and cost projection. MIT.
 - A **service** runs several operations in order (Fly suspend reads the Machine for its memory,
   suspends it and waits for the state). Services live in each provider's `services/` folder, take
   the same `(client, input, options?)`, and are never operations.
-- The **client** is api-client's `{ baseUrl, auth?, send? }`. `make<Provider>Client({ token, baseUrl?,
-  send? })` builds one with the provider's base URL and bearer auth over an async token source the
-  caller may cache. Firecracker's client takes `{ socketPath }` and sends over the Unix socket
-  (`makeUnixSocketSend`), or `{ baseUrl, send? }` over HTTP. Recording, metering and rate limiting
+- The **client** is api-client's `{ baseUrl, auth?, send? }`. `makeBearerClient({ baseUrl, token,
+  send? })` builds one with bearer auth over an async token source the caller may cache; pass the
+  provider's base URL (`FLY_MACHINES_API_URL`, `RENDER_API_URL`, `RAILWAY_API_URL`). A Firecracker
+  client is `{ baseUrl: FIRECRACKER_DEFAULT_BASE_URL, send: makeUnixSocketSend(socketPath) }`, or a
+  plain HTTP base URL. Recording, metering and rate limiting
   are the caller's `send`.
 - **Options** are api-client's per call: `auth` (replaces the client's), `logger`, `retry`,
   `signal`, `timeoutMs`. Services pass them to every operation they run.
 - **Errors** are api-client's `ApiError` (`provider_not_found`, `provider_rate_limited`,
   `invalid_request`, …). There is no infra error class. A failure is retryable when it is
-  `provider_unreachable`, `provider_rate_limited`, or `provider_failed` with a `providerStatus` of
-  500 or more; a deploy the provider reports as failed is `provider_deploy_failed` with the
+  `provider_unreachable`, `provider_rate_limited`, `provider_temporarily_unavailable`, or
+  `provider_failed` with a `providerStatus` of 500 or more; a deploy the provider reports as failed is `provider_deploy_failed` with the
   provider's status in `detail`. The table is in [docs/VERBS.md](docs/VERBS.md).
 
 ```ts
-import { flyInfrastructureResourceServices, flyOperations, makeFlyClient } from '@inixiative/infra/fly';
+import { makeBearerClient } from '@inixiative/infra';
+import { FLY_MACHINES_API_URL, flyInfrastructureResourceServices, flyOperations } from '@inixiative/infra/fly';
 
-const fly = makeFlyClient({ token: async () => flyToken });
+const fly = makeBearerClient({ baseUrl: FLY_MACHINES_API_URL, token: async () => flyToken });
 
 const handle = await flyInfrastructureResourceServices.provisionInfrastructureResource(fly, {
   appName: 'workers',

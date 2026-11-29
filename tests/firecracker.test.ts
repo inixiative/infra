@@ -2,9 +2,10 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  FIRECRACKER_DEFAULT_BASE_URL,
   firecrackerInfrastructureResourceServices as firecracker,
   firecrackerOperations,
-  makeFirecrackerClient,
+  makeUnixSocketSend,
 } from '../src/index.ts';
 
 type VmState = {
@@ -93,10 +94,10 @@ const handleFirecrackerRequest = async (vm: VmState, request: Request): Promise<
 };
 
 let httpVm = createVmState();
-const httpClient = makeFirecrackerClient({
+const httpClient = {
   baseUrl: 'http://firecracker.test',
-  send: (request) => handleFirecrackerRequest(httpVm, request),
-});
+  send: (request: Request) => handleFirecrackerRequest(httpVm, request),
+};
 
 let unixVm = createVmState();
 const unixSocketPath = join(tmpdir(), `inixiative-infra-fc-${process.pid}.sock`);
@@ -217,7 +218,10 @@ describe('firecrackerInfrastructureResourceServices', () => {
   });
 
   it('communicates directly over a Unix domain socket', async () => {
-    const unixClient = makeFirecrackerClient({ socketPath: unixSocketPath });
+    const unixClient = {
+      baseUrl: FIRECRACKER_DEFAULT_BASE_URL,
+      send: makeUnixSocketSend(unixSocketPath),
+    };
     const handle = await firecracker.provisionInfrastructureResource(unixClient, {
       spec: { name: 'unix-fc-vm', image: '/images/rootfs.ext4', memoryMb: 1024, vcpus: 1 },
     });

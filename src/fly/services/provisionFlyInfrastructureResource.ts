@@ -5,6 +5,7 @@ import type {
   InfrastructureResourceHandle,
   InfrastructureResourceSpec,
 } from '../../core/contracts.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { createFlyMachine } from '../operations/createFlyMachine.ts';
 
 const flyMachineConfig = (spec: InfrastructureResourceSpec) => ({
@@ -51,7 +52,7 @@ export const provisionFlyInfrastructureResource = async (
   const machine = await createFlyMachine(
     client,
     { appName, name: spec.name, region: spec.region, config: flyMachineConfig(spec) },
-    options,
+    { timeoutMs: slowRequestTimeoutMs, ...options },
   );
   return {
     provider: 'fly',

@@ -5,6 +5,7 @@ import type {
   InfrastructureResourceHandle,
   InfrastructureResourceSpec,
 } from '../../core/contracts.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { deployRailwayServiceInstance } from '../operations/deployRailwayServiceInstance.ts';
 import { updateRailwayServiceInstance } from '../operations/updateRailwayServiceInstance.ts';
 import { upsertRailwayServiceVariables } from '../operations/upsertRailwayServiceVariables.ts';
@@ -65,7 +66,7 @@ export const provisionRailwayInfrastructureResource = async (
   const deploymentId = await deployRailwayServiceInstance(
     client,
     { serviceId, environmentId },
-    options,
+    { timeoutMs: slowRequestTimeoutMs, ...options },
   );
   const domain = spec.port?.publicHttps
     ? await ensureRailwayServiceDomain(

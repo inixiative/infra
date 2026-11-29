@@ -6,9 +6,7 @@ import {
   ensureRailwayBucket,
   ensureRailwayProject,
   ensureRailwayVolume,
-  fetchRailwayProjectEnvironments,
-  fetchRailwayProjectVolumes,
-  makeRailwayClient,
+  makeBearerClient,
   railwayInfrastructureResourceServices as railway,
   railwayArchiveHostingServices as railwayArchive,
   railwayOperations,
@@ -56,6 +54,9 @@ const state = {
     | { operation: string; errors: Array<{ message: string; extensions?: { code?: string } }> }
     | undefined,
   pageSize: 100,
+  queries: [] as string[],
+  answerFalse: undefined as string | undefined,
+  bucketCredentialsReady: true,
   workspaces: [{ id: 'workspace-1', name: 'Team Workspace' }],
 };
 
@@ -157,7 +158,7 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
           services: pagedEdges(projectServices, variables.after),
           environments: pagedEdges(project.environments, variables.after),
           volumes: pagedEdges(project.volumes, variables.after),
-          buckets: project.buckets,
+          buckets: pagedEdges(project.buckets, variables.after),
         },
       };
     }
@@ -166,7 +167,7 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
         const env = project.environments.find((candidate) => candidate.id === variables.id);
         if (env) env.name = String(variables.name);
       }
-      return { environmentRename: true };
+      return { environmentRename: { id: String(variables.id) } };
     }
     case 'serviceCreate': {
       const created: Service = {
@@ -228,6 +229,7 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
       if (service) Object.assign(service.variables, input.variables);
       return { variableCollectionUpsert: true };
     case 'serviceInstanceUpdate': {
+      if (state.answerFalse === 'serviceInstanceUpdate') return { serviceInstanceUpdate: false };
       const update = variables.input as { source?: { image?: string; repo?: string } };
       if (service && update.source?.image) service.image = update.source.image;
       if (service && update.source?.repo) service.repo = update.source.repo;
@@ -247,6 +249,7 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
       return { serviceInstanceDeployV2: deploymentId };
     }
     case 'serviceInstanceDeploy': {
+      if (state.answerFalse === 'serviceInstanceDeploy') return { serviceInstanceDeploy: false };
       state.latestCommitDeploys.push({
         serviceId: String(variables.serviceId),
         environmentId: String(variables.environmentId),
@@ -300,6 +303,7 @@ const resolveGraphql = (operation: string, variables: Record<string, unknown>) =
       return { bucketCreate: bucket };
     }
     case 'bucketS3Credentials':
+      if (!state.bucketCredentialsReady) return { bucketS3Credentials: null };
       return {
         bucketS3Credentials: {
           bucketName: `s3-${String(variables.bucketId)}`,
@@ -327,6 +331,7 @@ const railwayApi = async (request: Request): Promise<Response> => {
     query: string;
     variables: Record<string, unknown>;
   };
+  state.queries.push(query);
   const operation = operationOf(query);
   if (state.failNext === operation) {
     state.failNext = undefined;
@@ -346,7 +351,7 @@ const railwayApi = async (request: Request): Promise<Response> => {
 };
 
 const baseUrl = 'https://railway.test/graphql/v2';
-const client = makeRailwayClient({ token: async () => FAKE_TOKEN, baseUrl, send: railwayApi });
+const client = makeBearerClient({ token: async () => FAKE_TOKEN, baseUrl, send: railwayApi });
 
 const makeDeployment = (ids: ArchiveDeployment['ids'] = {}): ArchiveDeployment => ({
   workspaceId: 'workspace-1',
@@ -370,6 +375,9 @@ const resetState = () => {
   state.failNext = undefined;
   state.rejectNext = undefined;
   state.pageSize = 100;
+  state.queries.length = 0;
+  state.answerFalse = undefined;
+  state.bucketCredentialsReady = true;
   state.workspaces = [{ id: 'workspace-1', name: 'Team Workspace' }];
 };
 
@@ -490,7 +498,7 @@ describe('railwayArchiveHostingServices', () => {
       railwayArchive.fetchDatabaseReadiness(client, makeDeployment(ids)),
     ).rejects.toMatchObject({ code: 'provider_deploy_failed', detail: 'CRASHED' });
 
-    const wrong = makeRailwayClient({ token: async () => 'wrong', baseUrl, send: railwayApi });
+    const wrong = makeBearerClient({ token: async () => 'wrong', baseUrl, send: railwayApi });
     await expect(railwayArchive.fetchWorkspaces(wrong)).rejects.toMatchObject({
       code: 'provider_authentication_expired',
     });
@@ -652,8 +660,10 @@ describe('railwayInfrastructureResourceServices and shared Railway services', ()
     });
     expect(renamed.name).toBe('api-prod');
     await railwayOperations['environments.rename'](client, { environmentId, name: 'prod' });
-    expect((await fetchRailwayProjectEnvironments(client, { projectId }))[0]?.name).toBe('prod');
-    const volumes = await fetchRailwayProjectVolumes(client, { projectId });
+    expect(
+      (await railwayOperations['environments.list'](client, { projectId })).nodes[0]?.name,
+    ).toBe('prod');
+    const { nodes: volumes } = await railwayOperations['volumes.list'](client, { projectId });
     const renamedVolume = await railwayOperations['volumes.rename'](client, {
       volumeId: volumes[0]?.id ?? '',
       name: 'data-vol',
@@ -663,6 +673,83 @@ describe('railwayInfrastructureResourceServices and shared Railway services', ()
     await expect(
       railwayOperations['projects.list'](client, { workspaceId: '' }),
     ).rejects.toMatchObject({ code: 'invalid_request' });
+  });
+
+  it('selects a field under environmentRename and pages buckets', async () => {
+    const { projectId, environmentId } = await ensureRailwayProject(client, {
+      name: 'queried',
+      workspaceId: 'workspace-1',
+    });
+    await railwayOperations['environments.rename'](client, { environmentId, name: 'prod' });
+    expect(state.queries.find((query) => query.includes('environmentRename'))).toContain(
+      'environmentRename(id: $id, input: { name: $name }) { id }',
+    );
+    state.pageSize = 1;
+    const first = await ensureRailwayBucket(client, { projectId, name: 'a' });
+    await ensureRailwayBucket(client, { projectId, name: 'b' });
+    expect((await ensureRailwayBucket(client, { projectId, name: 'a' })).id).toBe(first.id);
+    expect(state.queries.find((query) => query.includes('buckets('))).toContain(
+      'buckets(first: $first, after: $after) { edges { node { id name } } pageInfo { hasNextPage endCursor } }',
+    );
+  });
+
+  it('answers what main retried as provider_temporarily_unavailable', async () => {
+    const { projectId, environmentId } = await ensureRailwayProject(client, {
+      name: 'flaky',
+      workspaceId: 'workspace-1',
+    });
+    const serviceId = (
+      await railwayOperations['services.create'](client, {
+        projectId,
+        environmentId,
+        name: 'svc',
+      })
+    ).id;
+    const temporarilyUnavailable = { code: 'provider_temporarily_unavailable' };
+
+    state.rejectNext = {
+      operation: 'apiToken',
+      errors: [{ message: 'Problem processing request' }],
+    };
+    await expect(railwayArchive.fetchWorkspaces(client)).rejects.toMatchObject(
+      temporarilyUnavailable,
+    );
+    state.rejectNext = {
+      operation: 'apiToken',
+      errors: [{ message: 'boom', extensions: { code: 'INTERNAL_SERVER_ERROR' } }],
+    };
+    await expect(railwayArchive.fetchWorkspaces(client)).rejects.toMatchObject(
+      temporarilyUnavailable,
+    );
+    state.rejectNext = { operation: 'apiToken', errors: [{ message: 'Project already exists' }] };
+    await expect(railwayArchive.fetchWorkspaces(client)).rejects.toMatchObject({
+      code: 'provider_failed',
+    });
+
+    state.answerFalse = 'serviceInstanceUpdate';
+    await expect(
+      railwayOperations['serviceInstances.update'](client, {
+        serviceId,
+        environmentId,
+        update: { source: { image: 'node:22' } },
+      }),
+    ).rejects.toMatchObject(temporarilyUnavailable);
+    state.answerFalse = 'serviceInstanceDeploy';
+    await expect(
+      railwayOperations['serviceInstances.deployLatestCommit'](client, {
+        serviceId,
+        environmentId,
+      }),
+    ).rejects.toMatchObject(temporarilyUnavailable);
+
+    state.bucketCredentialsReady = false;
+    await expect(
+      railwayOperations['bucketCredentials.read'](client, {
+        bucketId: 'bkt-1',
+        environmentId,
+        projectId,
+      }),
+    ).rejects.toMatchObject(temporarilyUnavailable);
   });
 
   it('keys every Railway operation by its own catalog key', () => {

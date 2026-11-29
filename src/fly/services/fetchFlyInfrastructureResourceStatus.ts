@@ -5,7 +5,6 @@ import type {
   InfrastructureResourceStatus,
 } from '../../core/contracts.ts';
 import { fetchFlyMachine } from '../operations/fetchFlyMachine.ts';
-import { flyMachineOfHandle } from './flyMachineOfHandle.ts';
 import { flyMachineStatus } from './flyMachineStatus.ts';
 
 export const fetchFlyInfrastructureResourceStatus = async (
@@ -13,4 +12,11 @@ export const fetchFlyInfrastructureResourceStatus = async (
   handle: InfrastructureResourceHandle,
   options?: ApiOperationOptions,
 ): Promise<InfrastructureResourceStatus> =>
-  flyMachineStatus(await fetchFlyMachine(client, flyMachineOfHandle(handle), options), handle);
+  flyMachineStatus(
+    await fetchFlyMachine(
+      client,
+      { appName: handle.appName ?? '', machineId: handle.externalId },
+      options,
+    ),
+    handle,
+  );

@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJson } from '../../core/acceptJson.ts';
 
 export const setFirecrackerMachineConfig = makeApiOperation({
   key: 'machineConfig.set',
@@ -11,6 +12,6 @@ export const setFirecrackerMachineConfig = makeApiOperation({
     smt: z.boolean().optional(),
     track_dirty_pages: z.boolean().optional(),
   }),
-  toRequest: (body) => ({ path: 'machine-config', method: 'PUT', body }),
+  toRequest: (body) => ({ path: 'machine-config', headers: acceptJson, method: 'PUT', body }),
   parse: () => undefined,
 });

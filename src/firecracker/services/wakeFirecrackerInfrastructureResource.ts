@@ -1,6 +1,7 @@
 import type { ApiClient } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import type { InfrastructureResourceHandle } from '../../core/contracts.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { fetchFirecrackerInstance } from '../operations/fetchFirecrackerInstance.ts';
 import { loadFirecrackerSnapshot } from '../operations/loadFirecrackerSnapshot.ts';
 import { runFirecrackerAction } from '../operations/runFirecrackerAction.ts';
@@ -29,7 +30,7 @@ export const wakeFirecrackerInfrastructureResource = async (
       track_dirty_pages: handle.metadata?.trackDirtyPages === 'true',
       resume_vm: true,
     },
-    options,
+    { timeoutMs: slowRequestTimeoutMs, ...options },
   );
   return handle;
 };

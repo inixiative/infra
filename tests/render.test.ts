@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import {
   type ArchiveDeployment,
-  makeRenderClient,
+  makeBearerClient,
   renderInfrastructureResourceServices as render,
   renderArchiveHostingServices as renderArchive,
   renderOperations,
@@ -31,12 +31,14 @@ const state = {
   deployStatus: 'live' as string | null,
   databaseChecksUntilAvailable: 1,
   repeatOwnerCursor: false,
+  accepts: [] as (string | null)[],
 };
 
 let idCounter = 0;
 const nextId = (prefix: string) => `${prefix}-${++idCounter}`;
 
 const renderApi = async (request: Request): Promise<Response> => {
+  state.accepts.push(request.headers.get('accept'));
   if (request.headers.get('authorization') !== `Bearer ${FAKE_TOKEN}`) {
     return Response.json({ message: 'unauthorized' }, { status: 401 });
   }
@@ -178,7 +180,7 @@ const renderApi = async (request: Request): Promise<Response> => {
 };
 
 const baseUrl = 'https://render.test/v1';
-const client = makeRenderClient({ token: async () => FAKE_TOKEN, baseUrl, send: renderApi });
+const client = makeBearerClient({ token: async () => FAKE_TOKEN, baseUrl, send: renderApi });
 
 const makeDeployment = (ids: ArchiveDeployment['ids'] = {}): ArchiveDeployment => ({
   workspaceId: 'tea-1',
@@ -272,10 +274,13 @@ describe('renderArchiveHostingServices', () => {
       code: 'provider_invalid_response',
     });
 
-    const wrong = makeRenderClient({ token: async () => 'wrong', baseUrl, send: renderApi });
+    const wrong = makeBearerClient({ token: async () => 'wrong', baseUrl, send: renderApi });
     await expect(renderArchive.fetchWorkspaces(wrong)).rejects.toMatchObject({
       code: 'provider_authentication_expired',
+      providerStatus: 401,
+      detail: 'unauthorized',
     });
+    expect(state.accepts.every((accept) => accept === 'application/json')).toBe(true);
   });
 });
 

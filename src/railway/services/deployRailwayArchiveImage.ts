@@ -1,7 +1,7 @@
 import type { ApiClient } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
-import { idOrThrow } from '../../core/idOrThrow.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { deployRailwayServiceInstance } from '../operations/deployRailwayServiceInstance.ts';
 import { restoreRailwayArchiveImage } from './restoreRailwayArchiveImage.ts';
 
@@ -14,10 +14,10 @@ export const deployRailwayArchiveImage = async (
   const deploymentId = await deployRailwayServiceInstance(
     client,
     {
-      serviceId: idOrThrow(deployment.ids.serviceId),
-      environmentId: idOrThrow(deployment.ids.environmentId),
+      serviceId: deployment.ids.serviceId ?? '',
+      environmentId: deployment.ids.environmentId ?? '',
     },
-    options,
+    { timeoutMs: slowRequestTimeoutMs, ...options },
   );
   return { ...deployment.ids, deploymentId };
 };

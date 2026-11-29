@@ -4,7 +4,7 @@ import { ARCHIVE_IMAGE } from '../../core/archiveImage.ts';
 import { ARCHIVE_PORT } from '../../core/archivePort.ts';
 import { archiveTokenOrThrow } from '../../core/archiveTokenOrThrow.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
-import { idOrThrow } from '../../core/idOrThrow.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { createRenderService } from '../operations/createRenderService.ts';
 import { fetchRenderPostgresConnectionInfo } from '../operations/fetchRenderPostgresConnectionInfo.ts';
 import { fetchRenderService } from '../operations/fetchRenderService.ts';
@@ -17,7 +17,7 @@ const createArchiveService = async (
   deployment: ArchiveDeployment,
   options?: ApiOperationOptions,
 ) => {
-  const postgresId = idOrThrow(deployment.ids.databaseId);
+  const postgresId = deployment.ids.databaseId ?? '';
   const archiveToken = archiveTokenOrThrow(deployment);
   const { internalConnectionString } = await fetchRenderPostgresConnectionInfo(
     client,
@@ -46,7 +46,7 @@ const createArchiveService = async (
         healthCheckPath: '/health',
       },
     },
-    options,
+    { timeoutMs: slowRequestTimeoutMs, ...options },
   );
   return service;
 };

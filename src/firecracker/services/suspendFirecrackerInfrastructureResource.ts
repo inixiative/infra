@@ -1,6 +1,7 @@
 import type { ApiClient } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import type { InfrastructureResourceHandle } from '../../core/contracts.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
 import { firecrackerId } from '../firecrackerId.ts';
 import { createFirecrackerSnapshot } from '../operations/createFirecrackerSnapshot.ts';
 import { setFirecrackerVmState } from '../operations/setFirecrackerVmState.ts';
@@ -19,7 +20,7 @@ export const suspendFirecrackerInfrastructureResource = async (
   await createFirecrackerSnapshot(
     client,
     { snapshot_type: 'Full', snapshot_path: snapshotPath, mem_file_path: memFilePath },
-    options,
+    { timeoutMs: slowRequestTimeoutMs, ...options },
   );
   return { ...handle, snapshotPath, memFilePath };
 };

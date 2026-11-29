@@ -1,6 +1,8 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJson } from '../../core/acceptJson.ts';
 import { flyMachineSchema } from '../flyMachineSchema.ts';
+import { readFlyError } from '../readFlyError.ts';
 
 const serviceSchema = z.object({
   protocol: z.enum(['tcp', 'udp']),
@@ -23,6 +25,7 @@ export const createFlyMachine = makeApiOperation({
   key: 'machines.create',
   idempotent: false,
   response: 'json',
+  readError: readFlyError,
   input: z.object({
     appName: z.string().min(1),
     name: z.string().min(1),
@@ -44,6 +47,7 @@ export const createFlyMachine = makeApiOperation({
   }),
   toRequest: ({ appName, name, region, config }) => ({
     path: 'apps/:appName/machines',
+    headers: acceptJson,
     method: 'POST',
     params: { appName },
     body: { name, region, config },

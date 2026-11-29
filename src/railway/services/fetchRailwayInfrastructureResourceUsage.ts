@@ -4,7 +4,6 @@ import type {
   InfrastructureResourceHandle,
   InfrastructureResourceUsage,
 } from '../../core/contracts.ts';
-import { idOrThrow } from '../../core/idOrThrow.ts';
 import { unmeteredInfrastructureResourceUsage } from '../../core/unmeteredInfrastructureResourceUsage.ts';
 import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
 
@@ -15,7 +14,7 @@ export const fetchRailwayInfrastructureResourceUsage = async (
 ): Promise<InfrastructureResourceUsage> => {
   await fetchRailwayServiceInstance(
     client,
-    { serviceId: handle.externalId, environmentId: idOrThrow(handle.environmentId) },
+    { serviceId: handle.externalId, environmentId: handle.environmentId ?? '' },
     options,
   );
   return unmeteredInfrastructureResourceUsage(handle);

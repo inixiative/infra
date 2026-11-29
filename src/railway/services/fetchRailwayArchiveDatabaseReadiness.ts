@@ -1,7 +1,6 @@
 import { type ApiClient, ApiError } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import type { ArchiveDeployment } from '../../core/contracts.ts';
-import { idOrThrow } from '../../core/idOrThrow.ts';
 import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
 import { railwayCrashedDeploymentStatuses } from '../railwayCrashedDeploymentStatuses.ts';
 
@@ -13,8 +12,8 @@ export const fetchRailwayArchiveDatabaseReadiness = async (
   const instance = await fetchRailwayServiceInstance(
     client,
     {
-      serviceId: idOrThrow(deployment.ids.databaseServiceId),
-      environmentId: idOrThrow(deployment.ids.environmentId),
+      serviceId: deployment.ids.databaseServiceId ?? '',
+      environmentId: deployment.ids.environmentId ?? '',
     },
     options,
   );

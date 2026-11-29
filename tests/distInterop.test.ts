@@ -102,7 +102,6 @@ const REQUIRED_DIST_ENTRIES = [
 // why: api-client stays external, so an error from any built subpath is the class consumers import.
 describe('dist subpaths throw the consumer’s own ApiError', () => {
   beforeAll(() => {
-    if (REQUIRED_DIST_ENTRIES.every((entry) => existsSync(join(DIST_DIR, entry)))) return;
     const result = Bun.spawnSync(['bun', 'run', 'build'], {
       cwd: ROOT,
       stdout: 'pipe',
@@ -110,6 +109,8 @@ describe('dist subpaths throw the consumer’s own ApiError', () => {
     });
     if (result.exitCode !== 0)
       throw new Error(`bun run build failed (exit ${result.exitCode}):\n${result.stderr}`);
+    const missing = REQUIRED_DIST_ENTRIES.filter((entry) => !existsSync(join(DIST_DIR, entry)));
+    if (missing.length > 0) throw new Error(`build left out ${missing.join(', ')}`);
   }, 60_000);
 
   it('throws api-client’s ESM ApiError from every built ESM subpath', async () => {

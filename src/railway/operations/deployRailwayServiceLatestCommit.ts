@@ -20,6 +20,6 @@ export const deployRailwayServiceLatestCommit = makeApiOperation({
   }),
   parse: ({ body }) => {
     const { serviceInstanceDeploy } = z.object({ serviceInstanceDeploy: z.boolean() }).parse(body);
-    if (!serviceInstanceDeploy) throw new ApiError('provider_failed');
+    if (!serviceInstanceDeploy) throw new ApiError('provider_temporarily_unavailable');
   },
 });

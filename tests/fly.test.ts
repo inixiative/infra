@@ -4,7 +4,7 @@ import {
   FLY_SUSPEND_MAX_MEMORY_MB,
   flyInfrastructureResourceServices as fly,
   flyOperations,
-  makeFlyClient,
+  makeBearerClient,
 } from '../src/index.ts';
 
 const FAKE_TOKEN = 'fly-test-token';
@@ -35,12 +35,15 @@ const state = {
   machines: new Map<string, MachineRecord>(),
   requests: [] as { method: string; path: string; query: string; body?: unknown }[],
   nextErrorStatus: undefined as number | undefined,
+  waitTimesOut: false,
+  accepts: [] as (string | null)[],
 };
 
 let idCounter = 0;
 const nextId = () => `mach${++idCounter}`;
 
 const flyApi = async (request: Request): Promise<Response> => {
+  state.accepts.push(request.headers.get('accept'));
   if (request.headers.get('authorization') !== `Bearer ${FAKE_TOKEN}`) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   }
@@ -108,6 +111,7 @@ const flyApi = async (request: Request): Promise<Response> => {
     return Response.json({ ok: true });
   }
   if (action === 'wait' && request.method === 'GET') {
+    if (state.waitTimesOut) return Response.json({ error: 'deadline_exceeded' }, { status: 408 });
     return Response.json({ ok: true });
   }
   if (request.method === 'GET' && !action) {
@@ -123,13 +127,15 @@ const flyApi = async (request: Request): Promise<Response> => {
 
 const appName = 'inixiative-workers';
 const baseUrl = 'https://fly.test/v1';
-const client = makeFlyClient({ token: async () => FAKE_TOKEN, baseUrl, send: flyApi });
+const client = makeBearerClient({ token: async () => FAKE_TOKEN, baseUrl, send: flyApi });
 
 describe('flyInfrastructureResourceServices', () => {
   beforeEach(() => {
     state.machines.clear();
     state.requests.length = 0;
     state.nextErrorStatus = undefined;
+    state.waitTimesOut = false;
+    state.accepts.length = 0;
   });
 
   it('provisions a Firecracker Machine with checks, suspends+waits, wakes without stale instance_id, reconciles usage, and destroys', async () => {
@@ -285,7 +291,7 @@ describe('flyInfrastructureResourceServices', () => {
 
   it('maps HTTP 401, 409, 429, and 503 responses to ApiError codes', async () => {
     const handle = { provider: 'fly', externalId: 'x', appName } as const;
-    const badToken = makeFlyClient({ token: async () => 'bad-token', baseUrl, send: flyApi });
+    const badToken = makeBearerClient({ token: async () => 'bad-token', baseUrl, send: flyApi });
     await expect(fly.fetchInfrastructureResourceStatus(badToken, handle)).rejects.toMatchObject({
       code: 'provider_authentication_expired',
     });
@@ -294,7 +300,9 @@ describe('flyInfrastructureResourceServices', () => {
     await expect(fly.fetchInfrastructureResourceStatus(client, handle)).rejects.toMatchObject({
       code: 'provider_failed',
       providerStatus: 409,
+      detail: 'forced 409',
     });
+    expect(state.accepts.every((accept) => accept === 'application/json')).toBe(true);
 
     state.nextErrorStatus = 429;
     await expect(fly.fetchInfrastructureResourceStatus(client, handle)).rejects.toMatchObject({
@@ -305,6 +313,18 @@ describe('flyInfrastructureResourceServices', () => {
     await expect(fly.fetchInfrastructureResourceStatus(client, handle)).rejects.toMatchObject({
       code: 'provider_failed',
       providerStatus: 503,
+    });
+  });
+
+  it('answers a wait that ran out of time as provider_temporarily_unavailable', async () => {
+    const handle = await fly.provisionInfrastructureResource(client, {
+      appName,
+      spec: { name: 'slow', image: 'ghcr.io/example/worker:1.0.0', memoryMb: 512, vcpus: 1 },
+    });
+    state.waitTimesOut = true;
+    await expect(fly.wakeInfrastructureResource(client, handle)).rejects.toMatchObject({
+      code: 'provider_temporarily_unavailable',
+      providerStatus: 408,
     });
   });
 

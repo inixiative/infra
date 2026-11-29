@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJson } from '../../core/acceptJson.ts';
 
 export const loadFirecrackerSnapshot = makeApiOperation({
   key: 'snapshots.load',
@@ -14,6 +15,6 @@ export const loadFirecrackerSnapshot = makeApiOperation({
     track_dirty_pages: z.boolean().optional(),
     resume_vm: z.boolean().optional(),
   }),
-  toRequest: (body) => ({ path: 'snapshot/load', method: 'PUT', body }),
+  toRequest: (body) => ({ path: 'snapshot/load', headers: acceptJson, method: 'PUT', body }),
   parse: () => undefined,
 });

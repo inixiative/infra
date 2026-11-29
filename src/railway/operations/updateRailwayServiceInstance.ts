@@ -29,6 +29,6 @@ export const updateRailwayServiceInstance = makeApiOperation({
   }),
   parse: ({ body }) => {
     const { serviceInstanceUpdate } = z.object({ serviceInstanceUpdate: z.boolean() }).parse(body);
-    if (!serviceInstanceUpdate) throw new ApiError('provider_failed');
+    if (!serviceInstanceUpdate) throw new ApiError('provider_temporarily_unavailable');
   },
 });

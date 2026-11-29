@@ -5,8 +5,9 @@ const isRedirect = (status: number) => status >= 300 && status < 400;
 const isBodiless = (status: number) => status === 204 || status === 205 || status === 304;
 
 export const makeUnixSocketSend =
-  (socketPath: string): ApiSend =>
+  (socketPath: string, { timeoutMs = 30_000 }: { readonly timeoutMs?: number } = {}): ApiSend =>
   async (request) => {
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]);
     const { pathname, search } = new URL(request.url);
     const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
     const headers = {
@@ -14,7 +15,7 @@ export const makeUnixSocketSend =
       ...(body ? { 'Content-Length': String(body.byteLength) } : {}),
     };
     return new Promise<Response>((resolve, reject) => {
-      if (request.signal.aborted) return reject(request.signal.reason);
+      if (signal.aborted) return reject(signal.reason);
       const outgoing = nodeHttpRequest(
         { socketPath, method: request.method, path: `${pathname}${search}`, headers },
         (incoming) => {
@@ -41,7 +42,7 @@ export const makeUnixSocketSend =
           });
         },
       );
-      request.signal.addEventListener('abort', () => outgoing.destroy(request.signal.reason), {
+      signal.addEventListener('abort', () => outgoing.destroy(signal.reason), {
         once: true,
       });
       outgoing.on('error', reject);

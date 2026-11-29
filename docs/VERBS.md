@@ -19,20 +19,28 @@ granted and never registered as one. A failed call throws `ApiError` from `@inix
 | --- | --- | --- |
 | `provider_unreachable` | The provider could not be reached, timed out or redirected | Yes |
 | `provider_rate_limited`, `retryAfterMs` when given | The provider throttled the call | Yes, after `retryAfterMs` |
+| `provider_temporarily_unavailable` | The provider answered that it cannot do it yet: a Railway internal or unexplained GraphQL error, a Railway mutation that answered `false`, Railway bucket credentials not made yet, a Fly `wait` that ran out of time (`providerStatus` 408) | Yes |
 | `provider_failed`, `providerStatus` 500–599 | The provider failed (HTTP 5xx) | Yes |
 | `provider_failed`, `providerStatus` 400–499; 401, 403 and 404 have their own codes | The provider refused the call (any other 4xx) | No |
 | its mapped code (`railwayGraphqlErrorCode`), `providerStatus` null | A Railway GraphQL error with no HTTP failure | Only for `provider_rate_limited` |
 | `provider_deploy_failed`, the provider's status in `detail` (`CRASHED`, `build_failed`, …) | A deploy the provider reports as failed | No |
 | `invalid_request` | Infra refused the input before any request | No |
 
-So a provider failure is retryable when its code is `provider_unreachable` or
-`provider_rate_limited`, or it is `provider_failed` with a `providerStatus` of 500 or more.
+So a provider failure is retryable when its code is `provider_unreachable`, `provider_rate_limited`
+or `provider_temporarily_unavailable`, or it is `provider_failed` with a `providerStatus` of 500 or
+more. A failed Fly or Render answer keeps the provider's own error message in `detail`; api-client
+redacts any credential the auth strategy added.
+
+Creating a Fly Machine, a Render service, a Railway project or service, a Railway deploy and a
+Firecracker snapshot get 30 seconds in the services unless the caller sets `timeoutMs`; every other
+call has api-client's 15-second default.
 
 ## Core (`src/core/`, the registries)
 
 | Verb | Name | What it does |
 | --- | --- | --- |
-| make | `makeUnixSocketSend` | Make an api-client `send` that carries each request over a local Unix domain socket through `node:http`, honouring the request's deadline and refusing a redirect the way `fetch` does. |
+| make | `makeBearerClient` | Make an api-client client from `{ baseUrl, token, send? }` with bearer auth over an async token source: the client for Fly (`FLY_MACHINES_API_URL`), Render (`RENDER_API_URL`) and Railway (`RAILWAY_API_URL`). |
+| make | `makeUnixSocketSend` | Make an api-client `send` that carries each request over a local Unix domain socket through `node:http`, ending at the request's deadline or its own (`timeoutMs`, 30 seconds by default), and refusing a redirect the way `fetch` does. |
 | filter | `ignoreNotFound` | Swallow `ApiError('provider_not_found')` and rethrow any other error, for deletes that may find nothing. |
 | read | `archiveTokenOrThrow` | Read the Archive server token from an `ArchiveDeployment`; throw `ApiError('invalid_request')` when it is absent. |
 | narrow | `isInfraProvider` | Whether a string is a known `InfraProviderId`. |
@@ -110,17 +118,14 @@ errors with `railwayGraphqlErrorCode`.
 | `variables` | `variables.read` | A service instance's unrendered variables. |
 | `variableCollectionUpsert` | `variables.upsert` | Upsert variables, skipping the deploy by default. |
 | `serviceDomainCreate` | `serviceDomains.create` | Create a service domain on an optional port. |
-| `project.buckets` | `buckets.list` | A project's S3-compatible buckets. |
+| `project.buckets` | `buckets.list` | One page of a project's S3-compatible buckets. |
 | `bucketCreate` | `buckets.create` | Create a bucket. |
-| `bucketS3Credentials` | `bucketCredentials.read` | A bucket's S3 credentials; `provider_failed` until Railway has made them. |
+| `bucketS3Credentials` | `bucketCredentials.read` | A bucket's S3 credentials; `provider_temporarily_unavailable` until Railway has made them. |
 
 | Verb | Name | What it does |
 | --- | --- | --- |
-| make | `makeRailwayClient` | Make the client for Railway: `RAILWAY_API_URL` (or a given `baseUrl`), bearer auth over a token source, an optional `send`. |
 | read | `railwayGraphqlErrorCode` | Read an api-client error code out of one Railway GraphQL error: a throttling or bad-token message first (Railway sends those as `BAD_USER_INPUT`), then `extensions.code`, then the message. |
 | fetch | `fetchRailwayProjectByName` | Walk a workspace's projects for the one with a name. |
-| fetch | `fetchRailwayProjectEnvironments` | Every environment of a project. |
-| fetch | `fetchRailwayProjectVolumes` | Every volume of a project. |
 | ensure | `ensureRailwayProject` | Keep the ids given, find the production environment of a known project, or adopt or create a project by name and return its production environment. |
 | ensure | `ensureRailwayService` | Find a project's service by name or create it. |
 | ensure | `ensureRailwayVolume` | Mount a volume at a path unless the service already has one there. |
@@ -156,7 +161,6 @@ REST over `RENDER_API_URL`. A list operation answers `{ items, nextCursor }`.
 
 | Verb | Name | What it does |
 | --- | --- | --- |
-| make | `makeRenderClient` | Make the client for Render: `RENDER_API_URL` (or a given `baseUrl`), bearer auth over a token source, an optional `send`. |
 | read | `renderPlanForMemoryMb` | The smallest Render plan tier (`starter` through `pro_ultra`) that fits a memory size. |
 
 Services and constants: `RENDER_API_URL`, `RENDER_REGION`, `RENDER_DATABASE_PLAN`,
@@ -178,16 +182,12 @@ REST over `FLY_MACHINES_API_URL`.
 | `machines.wait` | `GET apps/:appName/machines/:machineId/wait` | Wait for a state, up to a timeout of at most 60 seconds. |
 | `machines.destroy` | `DELETE apps/:appName/machines/:machineId` | Destroy it, with `force` if asked. |
 
-| Verb | Name | What it does |
-| --- | --- | --- |
-| make | `makeFlyClient` | Make the client for Fly: `FLY_MACHINES_API_URL` (or a given `baseUrl`), bearer auth over a token source, an optional `send`. |
-
 Services and constants: `FLY_MACHINES_API_URL`, `FLY_SUSPEND_MAX_MEMORY_MB` (suspend refuses a
 Machine above it), `flyOperations`, `flyInfrastructureResourceServices`.
 
 ## Firecracker (`src/firecracker/`)
 
-The VMM's control API, over a Unix socket (`makeUnixSocketSend`) or an HTTP URL. Drive and
+The VMM's control API, over a Unix socket (the client `{ baseUrl: FIRECRACKER_DEFAULT_BASE_URL, send: makeUnixSocketSend(socketPath) }`) or an HTTP URL. Drive and
 interface ids must match `/^[A-Za-z0-9._-]+$/` without a dot pair.
 
 | Key | Request | What it does |
@@ -201,10 +201,6 @@ interface ids must match `/^[A-Za-z0-9._-]+$/` without a dot pair.
 | `vm.setState` | `PATCH vm` | Pause or resume. |
 | `snapshots.create` | `PUT snapshot/create` | Write a full or diff snapshot. |
 | `snapshots.load` | `PUT snapshot/load` | Restore from a snapshot, resuming if asked. |
-
-| Verb | Name | What it does |
-| --- | --- | --- |
-| make | `makeFirecrackerClient` | Make the client for a VMM: `{ socketPath }` sends over the socket under `FIRECRACKER_DEFAULT_BASE_URL`; `{ baseUrl, send? }` sends over HTTP. Bearer auth when a token is given. |
 
 Services and constants: `FIRECRACKER_DEFAULT_BASE_URL`, `firecrackerOperations`,
 `firecrackerInfrastructureResourceServices`.
@@ -234,7 +230,7 @@ Two state lists, not one: `InfrastructureResourceLifecycleState` is where Kingdo
 `InfrastructureResourceStatus`, `InfrastructureResourceUsage`, `InfrastructureResourceServices`,
 `ArchiveDeploymentIds`, `ArchiveDeployment`, `HostingWorkspace`, `ImageDeployStatus`,
 `ArchiveHostingServices`, `RailwayNamedResource`, `RailwayProjectSummary`,
-`RailwayServiceInstanceInfo`, `RailwayServiceInstanceUpdateInput`, `RailwayBucketCredentials`,
+`RailwayServiceInstanceInfo`, `RailwayBucketCredentials`,
 `RenderPlanId`, `RenderPlanTier`, `InfrastructureResourceLifecycleState`,
 `InfrastructureResourceClass`, `WarmRetentionMode`, `WorkingHoursSchedule`,
 `InfrastructureResourceIdleAction`, `InfrastructureResourceLifecyclePolicy`,

@@ -5,13 +5,14 @@ import { ARCHIVE_IMAGE } from '../../core/archiveImage.ts';
 import { ARCHIVE_PORT } from '../../core/archivePort.ts';
 import { archiveTokenOrThrow } from '../../core/archiveTokenOrThrow.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
-import { idOrThrow } from '../../core/idOrThrow.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
+import { deployRailwayServiceInstance } from '../operations/deployRailwayServiceInstance.ts';
+import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
 import { updateRailwayServiceInstance } from '../operations/updateRailwayServiceInstance.ts';
 import { upsertRailwayServiceVariables } from '../operations/upsertRailwayServiceVariables.ts';
 import { RAILWAY_ARCHIVE_SERVICE } from '../railwayArchiveService.ts';
 import { railwayCrashedDeploymentStatuses } from '../railwayCrashedDeploymentStatuses.ts';
 import { RAILWAY_DATABASE_SERVICE } from '../railwayDatabaseService.ts';
-import { deployRailwayServiceOnce } from './deployRailwayServiceOnce.ts';
 import { ensureRailwayService } from './ensureRailwayService.ts';
 import { ensureRailwayServiceDomain } from './ensureRailwayServiceDomain.ts';
 
@@ -22,8 +23,8 @@ export const provisionRailwayArchiveService = async (
   deployment: ArchiveDeployment,
   options?: ApiOperationOptions,
 ): Promise<{ readonly ids: ArchiveDeploymentIds; readonly url: string }> => {
-  const projectId = idOrThrow(deployment.ids.projectId);
-  const environmentId = idOrThrow(deployment.ids.environmentId);
+  const projectId = deployment.ids.projectId ?? '';
+  const environmentId = deployment.ids.environmentId ?? '';
   const serviceId =
     deployment.ids.serviceId ??
     (await ensureRailwayService(
@@ -58,7 +59,13 @@ export const provisionRailwayArchiveService = async (
     },
     options,
   );
-  const instance = await deployRailwayServiceOnce(client, { serviceId, environmentId }, options);
+  const instance = await fetchRailwayServiceInstance(client, { serviceId, environmentId }, options);
+  if (!instance.latestDeployment)
+    await deployRailwayServiceInstance(
+      client,
+      { serviceId, environmentId },
+      { timeoutMs: slowRequestTimeoutMs, ...options },
+    );
   const domain =
     instance.domains[0] ??
     (await ensureRailwayServiceDomain(

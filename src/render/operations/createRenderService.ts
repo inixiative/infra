@@ -1,11 +1,14 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJson } from '../../core/acceptJson.ts';
+import { readRenderError } from '../readRenderError.ts';
 import { renderServiceSchema } from '../renderServiceSchema.ts';
 
 export const createRenderService = makeApiOperation({
   key: 'services.create',
   idempotent: false,
   response: 'json',
+  readError: readRenderError,
   input: z.object({
     type: z.enum(['web_service', 'background_worker']),
     name: z.string().min(1),
@@ -26,7 +29,7 @@ export const createRenderService = makeApiOperation({
         .optional(),
     }),
   }),
-  toRequest: (body) => ({ path: 'services', method: 'POST', body }),
+  toRequest: (body) => ({ path: 'services', headers: acceptJson, method: 'POST', body }),
   parse: ({ body }) =>
     z.object({ service: renderServiceSchema, deployId: z.string().optional() }).parse(body),
 });

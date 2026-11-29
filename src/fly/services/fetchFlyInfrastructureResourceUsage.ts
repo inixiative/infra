@@ -6,7 +6,6 @@ import type {
 } from '../../core/contracts.ts';
 import { rootfsGbFromMetadata } from '../../core/rootfsGbFromMetadata.ts';
 import { fetchFlyMachine } from '../operations/fetchFlyMachine.ts';
-import { flyMachineOfHandle } from './flyMachineOfHandle.ts';
 import { flyMachineUsageWindow } from './flyMachineUsageWindow.ts';
 
 export const fetchFlyInfrastructureResourceUsage = async (
@@ -14,7 +13,11 @@ export const fetchFlyInfrastructureResourceUsage = async (
   handle: InfrastructureResourceHandle,
   options?: ApiOperationOptions,
 ): Promise<InfrastructureResourceUsage> => {
-  const machine = await fetchFlyMachine(client, flyMachineOfHandle(handle), options);
+  const machine = await fetchFlyMachine(
+    client,
+    { appName: handle.appName ?? '', machineId: handle.externalId },
+    options,
+  );
   const window = flyMachineUsageWindow(machine.events ?? [], machine.state, Date.now());
   return {
     provider: 'fly',

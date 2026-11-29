@@ -9,10 +9,10 @@ import { deleteRailwayService } from './operations/deleteRailwayService.ts';
 import { deployRailwayServiceInstance } from './operations/deployRailwayServiceInstance.ts';
 import { deployRailwayServiceLatestCommit } from './operations/deployRailwayServiceLatestCommit.ts';
 import { fetchRailwayBucketCredentials } from './operations/fetchRailwayBucketCredentials.ts';
+import { fetchRailwayBucketsPage } from './operations/fetchRailwayBucketsPage.ts';
 import { fetchRailwayDeployment } from './operations/fetchRailwayDeployment.ts';
 import { fetchRailwayDeploymentTriggersPage } from './operations/fetchRailwayDeploymentTriggersPage.ts';
 import { fetchRailwayEnvironmentsPage } from './operations/fetchRailwayEnvironmentsPage.ts';
-import { fetchRailwayProjectBuckets } from './operations/fetchRailwayProjectBuckets.ts';
 import { fetchRailwayProjectsPage } from './operations/fetchRailwayProjectsPage.ts';
 import { fetchRailwayService } from './operations/fetchRailwayService.ts';
 import { fetchRailwayServiceInstance } from './operations/fetchRailwayServiceInstance.ts';
@@ -32,7 +32,7 @@ import { upsertRailwayServiceVariables } from './operations/upsertRailwayService
 export const railwayOperations = defineApiOperations({
   'bucketCredentials.read': fetchRailwayBucketCredentials,
   'buckets.create': createRailwayBucket,
-  'buckets.list': fetchRailwayProjectBuckets,
+  'buckets.list': fetchRailwayBucketsPage,
   'deploymentTriggers.create': createRailwayDeploymentTrigger,
   'deploymentTriggers.list': fetchRailwayDeploymentTriggersPage,
   'deployments.read': fetchRailwayDeployment,

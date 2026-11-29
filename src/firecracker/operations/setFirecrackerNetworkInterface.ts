@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJson } from '../../core/acceptJson.ts';
 import { firecrackerIdSchema } from '../firecrackerIdSchema.ts';
 
 export const setFirecrackerNetworkInterface = makeApiOperation({
@@ -13,6 +14,7 @@ export const setFirecrackerNetworkInterface = makeApiOperation({
   }),
   toRequest: (body) => ({
     path: 'network-interfaces/:ifaceId',
+    headers: acceptJson,
     method: 'PUT',
     params: { ifaceId: body.iface_id },
     body,

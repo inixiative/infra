@@ -1,7 +1,6 @@
 import type { ApiClient } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import type { ArchiveDeployment } from '../../core/contracts.ts';
-import { idOrThrow } from '../../core/idOrThrow.ts';
 import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
 
 export const fetchRailwayArchiveServiceInstance = (
@@ -12,8 +11,8 @@ export const fetchRailwayArchiveServiceInstance = (
   fetchRailwayServiceInstance(
     client,
     {
-      serviceId: idOrThrow(deployment.ids.serviceId),
-      environmentId: idOrThrow(deployment.ids.environmentId),
+      serviceId: deployment.ids.serviceId ?? '',
+      environmentId: deployment.ids.environmentId ?? '',
     },
     options,
   );

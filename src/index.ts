@@ -35,20 +35,19 @@ export { INFRA_PROVIDERS } from './core/infraProviders.ts';
 export { isArchiveHostingProvider } from './core/isArchiveHostingProvider.ts';
 export { isImplementedInfraProvider } from './core/isImplementedInfraProvider.ts';
 export { isInfraProvider } from './core/isInfraProvider.ts';
+export { makeBearerClient } from './core/makeBearerClient.ts';
 export { makeUnixSocketSend } from './core/makeUnixSocketSend.ts';
 export { PLANNED_INFRA_PROVIDERS } from './core/plannedInfraProviders.ts';
 export {
   FIRECRACKER_DEFAULT_BASE_URL,
   firecrackerInfrastructureResourceServices,
   firecrackerOperations,
-  makeFirecrackerClient,
 } from './firecracker/index.ts';
 export {
   FLY_MACHINES_API_URL,
   FLY_SUSPEND_MAX_MEMORY_MB,
   flyInfrastructureResourceServices,
   flyOperations,
-  makeFlyClient,
 } from './fly/index.ts';
 export { infrastructureResourceServicesByProvider } from './infrastructureResourceServicesByProvider.ts';
 export {
@@ -85,9 +84,6 @@ export {
   ensureRailwayServiceDomain,
   ensureRailwayVolume,
   fetchRailwayProjectByName,
-  fetchRailwayProjectEnvironments,
-  fetchRailwayProjectVolumes,
-  makeRailwayClient,
   RAILWAY_API_URL,
   RAILWAY_ARCHIVE_SERVICE,
   RAILWAY_DATABASE_SERVICE,
@@ -95,14 +91,12 @@ export {
   type RailwayNamedResource,
   type RailwayProjectSummary,
   type RailwayServiceInstanceInfo,
-  type RailwayServiceInstanceUpdateInput,
   railwayArchiveHostingServices,
   railwayGraphqlErrorCode,
   railwayInfrastructureResourceServices,
   railwayOperations,
 } from './railway/index.ts';
 export {
-  makeRenderClient,
   RENDER_API_URL,
   RENDER_DATABASE_PLAN,
   RENDER_ENDED_DEPLOY_STATUSES,

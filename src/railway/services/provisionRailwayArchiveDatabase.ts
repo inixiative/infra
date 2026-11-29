@@ -2,11 +2,13 @@ import type { ApiClient } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { ARCHIVE_DATABASE } from '../../core/archiveDatabase.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
+import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
+import { deployRailwayServiceInstance } from '../operations/deployRailwayServiceInstance.ts';
+import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
 import { fetchRailwayServiceVariables } from '../operations/fetchRailwayServiceVariables.ts';
 import { updateRailwayServiceInstance } from '../operations/updateRailwayServiceInstance.ts';
 import { upsertRailwayServiceVariables } from '../operations/upsertRailwayServiceVariables.ts';
 import { RAILWAY_DATABASE_SERVICE } from '../railwayDatabaseService.ts';
-import { deployRailwayServiceOnce } from './deployRailwayServiceOnce.ts';
 import { ensureRailwayProject } from './ensureRailwayProject.ts';
 import { ensureRailwayService } from './ensureRailwayService.ts';
 import { ensureRailwayVolume } from './ensureRailwayVolume.ts';
@@ -64,6 +66,12 @@ export const provisionRailwayArchiveDatabase = async (
     { serviceId, environmentId, update: { source: { image: databaseImage } } },
     options,
   );
-  await deployRailwayServiceOnce(client, { serviceId, environmentId }, options);
+  const instance = await fetchRailwayServiceInstance(client, { serviceId, environmentId }, options);
+  if (!instance.latestDeployment)
+    await deployRailwayServiceInstance(
+      client,
+      { serviceId, environmentId },
+      { timeoutMs: slowRequestTimeoutMs, ...options },
+    );
   return { projectId, environmentId, databaseServiceId: serviceId };
 };

@@ -9,6 +9,8 @@ const codeByExtension: Readonly<Record<string, string>> = {
   RATE_LIMITED: 'provider_rate_limited',
   BAD_USER_INPUT: 'invalid_request',
   GRAPHQL_VALIDATION_FAILED: 'invalid_request',
+  CONFLICT: 'provider_failed',
+  INTERNAL_SERVER_ERROR: 'provider_temporarily_unavailable',
 };
 
 export const railwayGraphqlErrorCode = ({ message = '', extensions }: GraphqlError) => {
@@ -21,5 +23,7 @@ export const railwayGraphqlErrorCode = ({ message = '', extensions }: GraphqlErr
   if (byExtension) return byExtension;
   if (text.includes('not found')) return 'provider_not_found';
   if (text.includes('bad user input') || text.includes('invalid')) return 'invalid_request';
-  return 'provider_failed';
+  if (text.includes('already exists') || text.includes('conflict')) return 'provider_failed';
+  // why: Railway's internal and unexplained errors pass on retry, as main's provider_unavailable did.
+  return 'provider_temporarily_unavailable';
 };

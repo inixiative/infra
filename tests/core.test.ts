@@ -102,6 +102,13 @@ describe('makeUnixSocketSend', () => {
     await expect(
       readPath(client, { path: 'slow-stream' }, { timeoutMs: 40 }),
     ).rejects.toMatchObject({ code: 'provider_unreachable' });
+    const shortDeadline = {
+      ...client,
+      send: makeUnixSocketSend(unixSocketPath, { timeoutMs: 40 }),
+    };
+    await expect(
+      readPath(shortDeadline, { path: 'slow-stream' }, { timeoutMs: 60_000 }),
+    ).rejects.toMatchObject({ code: 'provider_unreachable' });
     const nowhere = { ...client, send: makeUnixSocketSend(`${unixSocketPath}.absent`) };
     await expect(readPath(nowhere, { path: 'ok' })).rejects.toMatchObject({
       code: 'provider_unreachable',
