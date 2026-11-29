@@ -21,7 +21,7 @@ export type InfraProviderDescriptor = {
   readonly name: string;
   readonly implemented: boolean;
   readonly supportsArchiveHosting: boolean;
-  readonly supportsWorkloadDriver: boolean;
+  readonly supportsInfrastructureResourceDriver: boolean;
   readonly isolation: InfraIsolationKind;
   readonly supportsSuspend: boolean;
   readonly suspendMaxMemoryMb?: number;
@@ -37,7 +37,7 @@ export const INFRA_PROVIDERS: Readonly<Record<InfraProviderId, InfraProviderDesc
     name: 'Railway',
     implemented: true,
     supportsArchiveHosting: true,
-    supportsWorkloadDriver: true,
+    supportsInfrastructureResourceDriver: true,
     isolation: 'container',
     supportsSuspend: false,
     supportsByoAccount: true,
@@ -51,7 +51,7 @@ export const INFRA_PROVIDERS: Readonly<Record<InfraProviderId, InfraProviderDesc
     name: 'Render',
     implemented: true,
     supportsArchiveHosting: true,
-    supportsWorkloadDriver: true,
+    supportsInfrastructureResourceDriver: true,
     isolation: 'container',
     supportsSuspend: false,
     supportsByoAccount: true,
@@ -65,7 +65,7 @@ export const INFRA_PROVIDERS: Readonly<Record<InfraProviderId, InfraProviderDesc
     name: 'Fly.io Machines',
     implemented: true,
     supportsArchiveHosting: false,
-    supportsWorkloadDriver: true,
+    supportsInfrastructureResourceDriver: true,
     isolation: 'microvm',
     supportsSuspend: true,
     suspendMaxMemoryMb: 2048,
@@ -80,7 +80,7 @@ export const INFRA_PROVIDERS: Readonly<Record<InfraProviderId, InfraProviderDesc
     name: 'Firecracker',
     implemented: true,
     supportsArchiveHosting: false,
-    supportsWorkloadDriver: true,
+    supportsInfrastructureResourceDriver: true,
     isolation: 'microvm',
     supportsSuspend: true,
     supportsByoAccount: true,
@@ -94,7 +94,7 @@ export const INFRA_PROVIDERS: Readonly<Record<InfraProviderId, InfraProviderDesc
     name: 'AWS (Fargate / Lambda MicroVMs)',
     implemented: false,
     supportsArchiveHosting: false,
-    supportsWorkloadDriver: false,
+    supportsInfrastructureResourceDriver: false,
     isolation: 'microvm',
     supportsSuspend: true,
     supportsByoAccount: true,
@@ -108,20 +108,20 @@ export const INFRA_PROVIDERS: Readonly<Record<InfraProviderId, InfraProviderDesc
     name: 'Google Cloud (Cloud Run / GKE Autopilot)',
     implemented: false,
     supportsArchiveHosting: false,
-    supportsWorkloadDriver: false,
+    supportsInfrastructureResourceDriver: false,
     isolation: 'microvm',
     supportsSuspend: false,
     supportsByoAccount: true,
     supportsManagedAccount: true,
     billingUnit: 'provisioned_vcpu_memory_second',
-    notes: 'Planned cloud adapter for Google Cloud Run and GKE Autopilot workloads.',
+    notes: 'Planned cloud adapter for Google Cloud Run and GKE Autopilot.',
   },
   azure: {
     id: 'azure',
     name: 'Azure (Container Apps / ACI)',
     implemented: false,
     supportsArchiveHosting: false,
-    supportsWorkloadDriver: false,
+    supportsInfrastructureResourceDriver: false,
     isolation: 'container',
     supportsSuspend: false,
     supportsByoAccount: true,

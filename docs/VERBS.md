@@ -20,15 +20,15 @@ in this file, and no public export uses the banned `get*` prefix (`R-2026-11-17-
 | filter | `ignoreNotFound` | Swallows `InfraError('not_found')` and rethrows any other error. |
 | assert | `assertNoEgressAllowlist` | Fails closed with `InfraError('invalid_request')` when a caller supplies an egress allowlist to a driver that does not enforce one. |
 | narrow | `isInfraProvider` | Type guard checking whether a string is a known `InfraProviderId`. |
-| narrow | `isImplementedInfraProvider` | Type guard checking whether a string is a provider with an implemented `WorkloadDriver`. |
+| narrow | `isImplementedInfraProvider` | Type guard checking whether a string is a provider with an implemented `InfrastructureResourceDriver`. |
 | narrow | `isArchiveHostingProvider` | Type guard checking whether a string is a provider with an implemented `ArchiveHostingDriver`. |
 | look up | `infraProviderDescriptor` | Returns the capability descriptor for an `InfraProviderId` from `INFRA_PROVIDERS`. |
-| look up | `workloadDriverForProvider` | Returns the stateless `WorkloadDriver` for an `ImplementedInfraProvider`. |
+| look up | `infrastructureResourceDriverForProvider` | Returns the stateless `InfrastructureResourceDriver` for an `ImplementedInfraProvider`. |
 | look up | `archiveHostingDriverForProvider` | Returns the stateless `ArchiveHostingDriver` for an `ArchiveHostingProvider`. |
 | resolve | `archiveTokenOrThrow` | Returns the Archive server token from an `ArchiveDeployment`, throwing `InfraError('authentication_failed')` when absent. |
 
 Constants and registries: `INFRA_REQUEST_TIMEOUT_MS`, `IMPLEMENTED_INFRA_PROVIDERS`,
-`PLANNED_INFRA_PROVIDERS`, `ARCHIVE_HOSTING_PROVIDERS`, `INFRA_PROVIDERS`, `WORKLOAD_DRIVERS`,
+`PLANNED_INFRA_PROVIDERS`, `ARCHIVE_HOSTING_PROVIDERS`, `INFRA_PROVIDERS`, `INFRASTRUCTURE_RESOURCE_DRIVERS`,
 `ARCHIVE_HOSTING_DRIVERS`, `ARCHIVE_IMAGE`, `ARCHIVE_PORT`, `ARCHIVE_DATABASE`.
 
 ## Railway (`src/railway/`)
@@ -66,7 +66,7 @@ Constants and registries: `INFRA_REQUEST_TIMEOUT_MS`, `IMPLEMENTED_INFRA_PROVIDE
 | schedule | `scheduleRailwayProjectDelete` | Schedules a Railway project for deletion by ID, ignoring `not_found`. |
 
 Drivers and constants: `RAILWAY_API_URL`, `RAILWAY_DATABASE_SERVICE`, `RAILWAY_ARCHIVE_SERVICE`,
-`railwayArchiveDriver`, `railwayWorkloadDriver`.
+`railwayArchiveDriver`, `railwayInfrastructureResourceDriver`.
 
 ## Render (`src/render/`)
 
@@ -79,7 +79,7 @@ Drivers and constants: `RAILWAY_API_URL`, `RAILWAY_DATABASE_SERVICE`, `RAILWAY_A
 
 Drivers and constants: `RENDER_API_URL`, `RENDER_REGION`, `RENDER_DATABASE_PLAN`,
 `RENDER_SERVICE_PLAN`, `RENDER_PLAN_TIERS`, `RENDER_FAILED_DEPLOY_STATUSES`,
-`RENDER_ENDED_DEPLOY_STATUSES`, `renderArchiveDriver`, `renderWorkloadDriver`.
+`RENDER_ENDED_DEPLOY_STATUSES`, `renderArchiveDriver`, `renderInfrastructureResourceDriver`.
 
 ## Fly.io Machines (`src/fly/`)
 
@@ -87,7 +87,7 @@ Drivers and constants: `RENDER_API_URL`, `RENDER_REGION`, `RENDER_DATABASE_PLAN`
 | --- | --- | --- |
 | send | `sendFlyRequest` | Sends a Fly.io Machines REST API request with bearer authentication. |
 
-Drivers and constants: `FLY_MACHINES_API_URL`, `FLY_SUSPEND_MAX_MEMORY_MB`, `flyWorkloadDriver`.
+Drivers and constants: `FLY_MACHINES_API_URL`, `FLY_SUSPEND_MAX_MEMORY_MB`, `flyInfrastructureResourceDriver`.
 
 ## Firecracker (`src/firecracker/`)
 
@@ -95,32 +95,32 @@ Drivers and constants: `FLY_MACHINES_API_URL`, `FLY_SUSPEND_MAX_MEMORY_MB`, `fly
 | --- | --- | --- |
 | send | `sendFirecrackerRequest` | Sends a Firecracker VMM control-plane request over Unix domain socket or HTTP URL. |
 
-Drivers and constants: `FIRECRACKER_DEFAULT_BASE_URL`, `firecrackerWorkloadDriver`.
+Drivers and constants: `FIRECRACKER_DEFAULT_BASE_URL`, `firecrackerInfrastructureResourceDriver`.
 
-## Workload lifecycle, staggered wakes, and cost projection (`src/lifecycle/`)
+## Infrastructure resource lifecycle, staggered wakes, and cost projection (`src/lifecycle/`)
 
 | Verb | Name | What it does |
 | --- | --- | --- |
-| look up | `defaultWorkloadLifecyclePolicy` | Returns the default lifecycle and wind-down policy for a generic `WorkloadClass` (`warm-interactive`, `warm-pool`, `batch-worker`, `ephemeral-session`, `always-on`). |
-| evaluate | `evaluateWorkloadLifecycle` | Deterministically decides the next lifecycle action (`none`, `prewarm`, `drain`, `suspend`, `terminate`, `recycle`) from a workload snapshot, timestamp, and policy. |
+| look up | `defaultInfrastructureResourceLifecyclePolicy` | Returns the default lifecycle and wind-down policy for a generic `InfrastructureResourceClass` (`warm-interactive`, `warm-pool`, `batch-worker`, `ephemeral-session`, `always-on`). |
+| evaluate | `evaluateInfrastructureResourceLifecycle` | Deterministically decides the next lifecycle action (`none`, `prewarm`, `drain`, `suspend`, `terminate`, `recycle`) from an infrastructure resource snapshot, timestamp, and policy. |
 | plan | `planStaggeredWakes` | Deduplicates and partitions concurrent wake requests into immediate launches and monotonically spaced/deferred launches to prevent thundering herds. |
 | project | `projectHostingMonthlyCost` | Projects raw provider COGS and marked-up monthly hosting price from active/suspended hours, memory, vCPUs, and rootfs size. |
 
-Constants: `WORKLOAD_LIFECYCLE_STATES`, `WORKLOAD_CLASSES`, `HOSTING_PRICING_RATES`.
+Constants: `INFRASTRUCTURE_RESOURCE_STATES`, `INFRASTRUCTURE_RESOURCE_CLASSES`, `HOSTING_PRICING_RATES`.
 
 ## Exported Types
 
 `InfraErrorCode`, `InfraErrorDetails`, `InfraFetchOptions`, `ImplementedInfraProvider`,
 `PlannedInfraProvider`, `ArchiveHostingProvider`, `InfraProviderId`, `InfraIsolationKind`,
-`InfraBillingUnit`, `InfraProviderDescriptor`, `WorkloadCpuKind`, `WorkloadVolumeSpec`,
-`WorkloadPortSpec`, `WorkloadNetworkInterfaceSpec`, `WorkloadCredentials`, `WorkloadSpec`,
-`WorkloadHandle`, `WorkloadRuntimeState`, `WorkloadStatus`, `WorkloadUsage`, `WorkloadDriver`,
+`InfraBillingUnit`, `InfraProviderDescriptor`, `InfrastructureResourceCpuKind`, `InfrastructureResourceVolumeSpec`,
+`InfrastructureResourcePortSpec`, `InfrastructureResourceNetworkInterfaceSpec`, `InfrastructureResourceCredentials`, `InfrastructureResourceSpec`,
+`InfrastructureResourceHandle`, `InfrastructureResourceRuntimeState`, `InfrastructureResourceStatus`, `InfrastructureResourceUsage`, `InfrastructureResourceDriver`,
 `ArchiveDeploymentIds`, `ArchiveDeployment`, `HostingWorkspace`, `ImageDeployStatus`,
 `ArchiveHostingDriver`, `RailwayNamedResource`, `RailwayProjectSummary`,
 `RailwayServiceInstanceInfo`, `RailwayServiceInstanceUpdateInput`, `RailwayBucketCredentials`,
 `RenderPlanId`, `RenderPlanTier`, `RenderRequestInit`, `FlyRequestInit`, `FirecrackerTransport`,
-`FirecrackerRequestInit`, `WorkloadLifecycleState`, `WorkloadClass`, `WarmRetentionMode`,
-`WorkingHoursSchedule`, `WorkloadIdleAction`, `WorkloadLifecyclePolicy`,
-`WorkloadLifecyclePolicyOptions`, `WorkloadLifecycleSnapshot`, `WorkloadLifecycleAction`,
-`WorkloadLifecycleDecision`, `StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`,
+`FirecrackerRequestInit`, `InfrastructureResourceState`, `InfrastructureResourceClass`, `WarmRetentionMode`,
+`WorkingHoursSchedule`, `InfrastructureResourceIdleAction`, `InfrastructureResourceLifecyclePolicy`,
+`InfrastructureResourceLifecyclePolicyOptions`, `InfrastructureResourceLifecycleSnapshot`, `InfrastructureResourceLifecycleAction`,
+`InfrastructureResourceLifecycleDecision`, `StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`,
 `DeferredWake`, `StaggeredWakePlan`, `HostingCostProjectionInput`, `HostingCostProjection`.

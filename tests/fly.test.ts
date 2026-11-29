@@ -1,5 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
-import { FLY_SUSPEND_MAX_MEMORY_MB, flyWorkloadDriver, InfraError } from '../src/index.ts';
+import {
+  FLY_SUSPEND_MAX_MEMORY_MB,
+  flyInfrastructureResourceDriver,
+  InfraError,
+} from '../src/index.ts';
 
 const FAKE_TOKEN = 'fly-test-token';
 
@@ -124,7 +128,7 @@ const credentials = { token: FAKE_TOKEN, appName: 'inixiative-workers', apiUrl }
 
 afterAll(() => server.stop(true));
 
-describe('flyWorkloadDriver', () => {
+describe('flyInfrastructureResourceDriver', () => {
   beforeEach(() => {
     state.machines.clear();
     state.requests.length = 0;
@@ -132,19 +136,22 @@ describe('flyWorkloadDriver', () => {
   });
 
   it('provisions a Firecracker Machine with checks, suspends+waits, wakes without stale instance_id, reconciles usage, and destroys', async () => {
-    const handle = await flyWorkloadDriver.provisionWorkload(credentials, {
-      name: 'worker-proj-1',
-      image: 'ghcr.io/example/worker:1.0.0',
-      memoryMb: 2048,
-      cpuKind: 'shared',
-      vcpus: 2,
-      region: 'iad',
-      env: { WORKER_MODE: 'interactive' },
-      volume: { name: 'cache', volumeId: 'vol_123', mountPath: '/var/cache/worker' },
-      labels: { project: 'example' },
-      port: { internalPort: 4500, publicHttps: true },
-      healthcheckPath: '/health',
-    });
+    const handle = await flyInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'worker-proj-1',
+        image: 'ghcr.io/example/worker:1.0.0',
+        memoryMb: 2048,
+        cpuKind: 'shared',
+        vcpus: 2,
+        region: 'iad',
+        env: { WORKER_MODE: 'interactive' },
+        volume: { name: 'cache', volumeId: 'vol_123', mountPath: '/var/cache/worker' },
+        labels: { project: 'example' },
+        port: { internalPort: 4500, publicHttps: true },
+        healthcheckPath: '/health',
+      },
+    );
 
     expect(handle).toMatchObject({
       provider: 'fly',
@@ -154,7 +161,7 @@ describe('flyWorkloadDriver', () => {
       url: 'https://inixiative-workers.fly.dev',
     });
 
-    const createdMachine = state.machines.get(handle.workloadId);
+    const createdMachine = state.machines.get(handle.externalId);
     expect(createdMachine?.config.guest).toEqual({
       cpu_kind: 'shared',
       cpus: 2,
@@ -167,25 +174,25 @@ describe('flyWorkloadDriver', () => {
       httpget: { path: '/health', port: 4500 },
     });
 
-    await flyWorkloadDriver.suspendWorkload(credentials, handle);
+    await flyInfrastructureResourceDriver.suspendInfrastructureResource(credentials, handle);
     expect(
       state.requests.some(
         (req) =>
-          req.path === `/apps/inixiative-workers/machines/${handle.workloadId}/wait` &&
+          req.path === `/apps/inixiative-workers/machines/${handle.externalId}/wait` &&
           req.query.includes('state=suspended'),
       ),
     ).toBe(true);
 
-    await flyWorkloadDriver.wakeWorkload(credentials, handle);
+    await flyInfrastructureResourceDriver.wakeInfrastructureResource(credentials, handle);
     const wakeWait = state.requests.find(
       (req) =>
-        req.path === `/apps/inixiative-workers/machines/${handle.workloadId}/wait` &&
+        req.path === `/apps/inixiative-workers/machines/${handle.externalId}/wait` &&
         req.query.includes('state=started'),
     );
     expect(wakeWait).toBeDefined();
     expect(wakeWait?.query).not.toContain('instance_id');
 
-    const machine = state.machines.get(handle.workloadId);
+    const machine = state.machines.get(handle.externalId);
     if (machine) {
       const base = Date.now() - 300_000;
       machine.state = 'started';
@@ -195,10 +202,13 @@ describe('flyWorkloadDriver', () => {
         { type: 'start', status: 'started', timestamp: base + 220_000 },
       ];
     }
-    const usage = await flyWorkloadDriver.fetchWorkloadUsage(credentials, {
-      ...handle,
-      metadata: { rootfsGb: 'not-a-number' },
-    });
+    const usage = await flyInfrastructureResourceDriver.fetchInfrastructureResourceUsage(
+      credentials,
+      {
+        ...handle,
+        metadata: { rootfsGb: 'not-a-number' },
+      },
+    );
     expect(usage.metered).toBe(true);
     expect(usage.activeSeconds).toBeGreaterThanOrEqual(170);
     expect(usage.suspendedSeconds).toBe(120);
@@ -210,20 +220,27 @@ describe('flyWorkloadDriver', () => {
       machine.state = 'stopped';
       machine.events = [{ type: 'start', status: 'started', timestamp: base }];
     }
-    const reconciled = await flyWorkloadDriver.fetchWorkloadUsage(credentials, handle);
+    const reconciled = await flyInfrastructureResourceDriver.fetchInfrastructureResourceUsage(
+      credentials,
+      handle,
+    );
     expect(reconciled.activeSeconds).toBe(0);
     expect(reconciled.metered).toBe(true);
 
     // Empty events returns metered=false, 0 seconds
     if (machine) machine.events = [];
-    const emptyUsage = await flyWorkloadDriver.fetchWorkloadUsage(credentials, handle);
+    const emptyUsage = await flyInfrastructureResourceDriver.fetchInfrastructureResourceUsage(
+      credentials,
+      handle,
+    );
     expect(emptyUsage).toMatchObject({ activeSeconds: 0, suspendedSeconds: 0, metered: false });
 
-    const listed = await flyWorkloadDriver.fetchWorkloads?.(credentials);
+    const listed =
+      await flyInfrastructureResourceDriver.fetchInfrastructureResources?.(credentials);
     expect(listed).toHaveLength(1);
     expect(listed?.[0]).toMatchObject({
       provider: 'fly',
-      workloadId: handle.workloadId,
+      externalId: handle.externalId,
       name: 'worker-proj-1',
       state: 'stopped',
       providerState: 'stopped',
@@ -234,14 +251,14 @@ describe('flyWorkloadDriver', () => {
     });
     expect(listed?.[0]?.createdAt).toBeDefined();
 
-    await flyWorkloadDriver.destroyWorkload(credentials, handle);
+    await flyInfrastructureResourceDriver.destroyInfrastructureResource(credentials, handle);
     expect(state.machines.size).toBe(0);
-    await flyWorkloadDriver.destroyWorkload(credentials, handle);
+    await flyInfrastructureResourceDriver.destroyInfrastructureResource(credentials, handle);
   });
 
   it('rejects missing volumeId, non-empty egressAllowlist, and suspend > 2048 MB', async () => {
     await expect(
-      flyWorkloadDriver.provisionWorkload(credentials, {
+      flyInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: 'egress-blocked',
         image: 'ghcr.io/example/worker:1.0.0',
         memoryMb: 1024,
@@ -251,7 +268,7 @@ describe('flyWorkloadDriver', () => {
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'fly' });
 
     await expect(
-      flyWorkloadDriver.provisionWorkload(credentials, {
+      flyInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: 'missing-volume-id',
         image: 'ghcr.io/example/worker:1.0.0',
         memoryMb: 1024,
@@ -260,15 +277,20 @@ describe('flyWorkloadDriver', () => {
       }),
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'fly' });
 
-    const handle = await flyWorkloadDriver.provisionWorkload(credentials, {
-      name: 'oversized-machine',
-      image: 'ghcr.io/example/worker:1.0.0',
-      memoryMb: FLY_SUSPEND_MAX_MEMORY_MB + 512,
-      vcpus: 2,
-    });
+    const handle = await flyInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'oversized-machine',
+        image: 'ghcr.io/example/worker:1.0.0',
+        memoryMb: FLY_SUSPEND_MAX_MEMORY_MB + 512,
+        vcpus: 2,
+      },
+    );
 
     state.requests.length = 0;
-    await expect(flyWorkloadDriver.suspendWorkload(credentials, handle)).rejects.toMatchObject({
+    await expect(
+      flyInfrastructureResourceDriver.suspendInfrastructureResource(credentials, handle),
+    ).rejects.toMatchObject({
       code: 'invalid_request',
       provider: 'fly',
     });
@@ -276,32 +298,44 @@ describe('flyWorkloadDriver', () => {
 
     const handleWithoutMemory = { ...handle, memoryMb: undefined };
     await expect(
-      flyWorkloadDriver.suspendWorkload(credentials, handleWithoutMemory),
+      flyInfrastructureResourceDriver.suspendInfrastructureResource(
+        credentials,
+        handleWithoutMemory,
+      ),
     ).rejects.toBeInstanceOf(InfraError);
     expect(state.requests.some((req) => req.path.endsWith('/suspend'))).toBe(false);
   });
 
   it('maps HTTP 401, 409, 429, and 503 responses to InfraError codes', async () => {
     await expect(
-      flyWorkloadDriver.fetchWorkloadStatus(
+      flyInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
         { ...credentials, token: 'bad-token' },
-        { provider: 'fly', workloadId: 'x' },
+        { provider: 'fly', externalId: 'x' },
       ),
     ).rejects.toMatchObject({ code: 'authentication_failed' });
 
     state.nextErrorStatus = 409;
     await expect(
-      flyWorkloadDriver.fetchWorkloadStatus(credentials, { provider: 'fly', workloadId: 'x' }),
+      flyInfrastructureResourceDriver.fetchInfrastructureResourceStatus(credentials, {
+        provider: 'fly',
+        externalId: 'x',
+      }),
     ).rejects.toMatchObject({ code: 'conflict' });
 
     state.nextErrorStatus = 429;
     await expect(
-      flyWorkloadDriver.fetchWorkloadStatus(credentials, { provider: 'fly', workloadId: 'x' }),
+      flyInfrastructureResourceDriver.fetchInfrastructureResourceStatus(credentials, {
+        provider: 'fly',
+        externalId: 'x',
+      }),
     ).rejects.toMatchObject({ code: 'rate_limited', retryable: true });
 
     state.nextErrorStatus = 503;
     await expect(
-      flyWorkloadDriver.fetchWorkloadStatus(credentials, { provider: 'fly', workloadId: 'x' }),
+      flyInfrastructureResourceDriver.fetchInfrastructureResourceStatus(credentials, {
+        provider: 'fly',
+        externalId: 'x',
+      }),
     ).rejects.toMatchObject({ code: 'provider_unavailable', retryable: true });
   });
 });

@@ -1,6 +1,6 @@
 import type { InfraProviderId } from '../core/providers.ts';
 
-export const WORKLOAD_LIFECYCLE_STATES = [
+export const INFRASTRUCTURE_RESOURCE_STATES = [
   'provisioning',
   'booting',
   'warm',
@@ -14,9 +14,9 @@ export const WORKLOAD_LIFECYCLE_STATES = [
   'orphaned',
 ] as const;
 
-export type WorkloadLifecycleState = (typeof WORKLOAD_LIFECYCLE_STATES)[number];
+export type InfrastructureResourceState = (typeof INFRASTRUCTURE_RESOURCE_STATES)[number];
 
-export const WORKLOAD_CLASSES = [
+export const INFRASTRUCTURE_RESOURCE_CLASSES = [
   'warm-interactive',
   'warm-pool',
   'batch-worker',
@@ -24,7 +24,7 @@ export const WORKLOAD_CLASSES = [
   'always-on',
 ] as const;
 
-export type WorkloadClass = (typeof WORKLOAD_CLASSES)[number];
+export type InfrastructureResourceClass = (typeof INFRASTRUCTURE_RESOURCE_CLASSES)[number];
 
 export type WarmRetentionMode = 'short' | 'extended';
 
@@ -36,10 +36,10 @@ export type WorkingHoursSchedule = {
   readonly prewarmLeadMs: number;
 };
 
-export type WorkloadIdleAction = 'suspend' | 'terminate' | 'keep_warm';
+export type InfrastructureResourceIdleAction = 'suspend' | 'terminate' | 'keep_warm';
 
-export type WorkloadLifecyclePolicy = {
-  readonly workloadClass: WorkloadClass;
+export type InfrastructureResourceLifecyclePolicy = {
+  readonly infrastructureResourceClass: InfrastructureResourceClass;
   readonly idleSuspendMs: number | null;
   readonly idleStopMs: number | null;
   readonly drainGraceMs: number;
@@ -50,14 +50,14 @@ export type WorkloadLifecyclePolicy = {
   readonly hardMemoryCapMb: number | null;
   readonly requireArchiveFlushBeforeWindDown: boolean;
   readonly workingHoursPrewarm?: WorkingHoursSchedule;
-  readonly idleAction: WorkloadIdleAction;
+  readonly idleAction: InfrastructureResourceIdleAction;
 };
 
-export type WorkloadLifecycleSnapshot = {
-  readonly workloadId: string;
-  readonly workloadClass: WorkloadClass;
+export type InfrastructureResourceLifecycleSnapshot = {
+  readonly externalId: string;
+  readonly infrastructureResourceClass: InfrastructureResourceClass;
   readonly provider: InfraProviderId;
-  readonly state: WorkloadLifecycleState;
+  readonly state: InfrastructureResourceState;
   readonly createdAtMs: number;
   readonly lastActivityAtMs: number;
   readonly stateEnteredAtMs: number;
@@ -71,7 +71,7 @@ export type WorkloadLifecycleSnapshot = {
   readonly warmRetentionMode?: WarmRetentionMode;
 };
 
-export type WorkloadLifecycleAction =
+export type InfrastructureResourceLifecycleAction =
   | 'none'
   | 'prewarm'
   | 'drain'
@@ -79,8 +79,8 @@ export type WorkloadLifecycleAction =
   | 'terminate'
   | 'recycle';
 
-export type WorkloadLifecycleDecision = {
-  readonly action: WorkloadLifecycleAction;
+export type InfrastructureResourceLifecycleDecision = {
+  readonly action: InfrastructureResourceLifecycleAction;
   readonly reason: string;
   readonly nextCheckAtMs: number | null;
 };

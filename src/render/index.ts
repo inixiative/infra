@@ -5,6 +5,7 @@ export {
   RENDER_SERVICE_PLAN,
   renderArchiveDriver,
 } from './renderArchiveDriver.ts';
+export { renderInfrastructureResourceDriver } from './renderInfrastructureResourceDriver.ts';
 export {
   RENDER_ENDED_DEPLOY_STATUSES,
   RENDER_FAILED_DEPLOY_STATUSES,
@@ -19,4 +20,3 @@ export {
   type RenderRequestInit,
   sendRenderRequest,
 } from './renderRequest.ts';
-export { renderWorkloadDriver } from './renderWorkloadDriver.ts';

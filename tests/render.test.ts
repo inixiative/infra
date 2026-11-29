@@ -2,8 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import {
   type ArchiveDeployment,
   renderArchiveDriver,
+  renderInfrastructureResourceDriver,
   renderPlanForMemoryMb,
-  renderWorkloadDriver,
 } from '../src/index.ts';
 
 const FAKE_TOKEN = 'render-test-token';
@@ -263,14 +263,14 @@ describe('renderArchiveDriver', () => {
   });
 });
 
-describe('renderWorkloadDriver', () => {
+describe('renderInfrastructureResourceDriver', () => {
   beforeEach(resetState);
 
   it('omits healthCheckPath on background_worker, reports provisioning on empty deploys, returns metered=false, and maps plan tiers', async () => {
     const credentials = { token: FAKE_TOKEN, workspaceId: 'tea-1', apiUrl: `${apiUrl}/` };
 
     await expect(
-      renderWorkloadDriver.provisionWorkload(credentials, {
+      renderInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: 'egress-worker',
         image: 'ghcr.io/example/worker:1.0.0',
         memoryMb: 2048,
@@ -280,58 +280,82 @@ describe('renderWorkloadDriver', () => {
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'render' });
 
     // background_worker omits healthCheckPath
-    const workerHandle = await renderWorkloadDriver.provisionWorkload(credentials, {
-      name: 'bg-worker-1',
-      image: 'ghcr.io/example/worker:1.0.0',
-      memoryMb: 16_384,
-      vcpus: 4,
-      healthcheckPath: '/health',
-    });
-    expect(state.services.get(workerHandle.workloadId)?.serviceDetails.plan).toBe('pro_max');
+    const workerHandle = await renderInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'bg-worker-1',
+        image: 'ghcr.io/example/worker:1.0.0',
+        memoryMb: 16_384,
+        vcpus: 4,
+        healthcheckPath: '/health',
+      },
+    );
+    expect(state.services.get(workerHandle.externalId)?.serviceDetails.plan).toBe('pro_max');
     expect(
-      state.services.get(workerHandle.workloadId)?.serviceDetails.healthCheckPath,
+      state.services.get(workerHandle.externalId)?.serviceDetails.healthCheckPath,
     ).toBeUndefined();
     expect(renderPlanForMemoryMb(32_768).id).toBe('pro_ultra');
 
     // Empty deploys list reports provisioning, never running
     state.deployStatus = null;
-    expect(await renderWorkloadDriver.fetchWorkloadStatus(credentials, workerHandle)).toMatchObject(
-      {
-        state: 'provisioning',
-        providerState: 'provisioning',
-      },
-    );
+    expect(
+      await renderInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+        credentials,
+        workerHandle,
+      ),
+    ).toMatchObject({
+      state: 'provisioning',
+      providerState: 'provisioning',
+    });
 
     // web_service includes healthCheckPath
     state.deployStatus = 'live';
-    const webHandle = await renderWorkloadDriver.provisionWorkload(credentials, {
-      name: 'web-worker-1',
-      image: 'ghcr.io/example/worker:1.0.0',
-      memoryMb: 2048,
-      vcpus: 1,
-      port: { internalPort: 4500, publicHttps: true },
-      healthcheckPath: '/health',
-    });
-    expect(state.services.get(webHandle.workloadId)?.serviceDetails.healthCheckPath).toBe(
+    const webHandle = await renderInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'web-worker-1',
+        image: 'ghcr.io/example/worker:1.0.0',
+        memoryMb: 2048,
+        vcpus: 1,
+        port: { internalPort: 4500, publicHttps: true },
+        healthcheckPath: '/health',
+      },
+    );
+    expect(state.services.get(webHandle.externalId)?.serviceDetails.healthCheckPath).toBe(
       '/health',
     );
 
-    await renderWorkloadDriver.suspendWorkload(credentials, webHandle);
-    expect((await renderWorkloadDriver.fetchWorkloadStatus(credentials, webHandle)).state).toBe(
-      'suspended',
-    );
-    expect(await renderWorkloadDriver.fetchWorkloadUsage(credentials, webHandle)).toMatchObject({
+    await renderInfrastructureResourceDriver.suspendInfrastructureResource(credentials, webHandle);
+    expect(
+      (
+        await renderInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+          credentials,
+          webHandle,
+        )
+      ).state,
+    ).toBe('suspended');
+    expect(
+      await renderInfrastructureResourceDriver.fetchInfrastructureResourceUsage(
+        credentials,
+        webHandle,
+      ),
+    ).toMatchObject({
       activeSeconds: 0,
       suspendedSeconds: 0,
       metered: false,
     });
 
-    await renderWorkloadDriver.wakeWorkload(credentials, webHandle);
-    expect((await renderWorkloadDriver.fetchWorkloadStatus(credentials, webHandle)).state).toBe(
-      'running',
-    );
+    await renderInfrastructureResourceDriver.wakeInfrastructureResource(credentials, webHandle);
+    expect(
+      (
+        await renderInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+          credentials,
+          webHandle,
+        )
+      ).state,
+    ).toBe('running');
 
-    await renderWorkloadDriver.destroyWorkload(credentials, webHandle);
-    await renderWorkloadDriver.destroyWorkload(credentials, webHandle);
+    await renderInfrastructureResourceDriver.destroyInfrastructureResource(credentials, webHandle);
+    await renderInfrastructureResourceDriver.destroyInfrastructureResource(credentials, webHandle);
   });
 });

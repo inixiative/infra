@@ -1,18 +1,18 @@
 import type {
-  WorkloadCredentials,
-  WorkloadDriver,
-  WorkloadHandle,
-  WorkloadRuntimeState,
-  WorkloadSpec,
-  WorkloadStatus,
-  WorkloadUsage,
+  InfrastructureResourceCredentials,
+  InfrastructureResourceDriver,
+  InfrastructureResourceHandle,
+  InfrastructureResourceRuntimeState,
+  InfrastructureResourceSpec,
+  InfrastructureResourceStatus,
+  InfrastructureResourceUsage,
 } from '../core/contracts.ts';
 import { assertNoEgressAllowlist, InfraError } from '../core/infraError.ts';
 import { RENDER_REGION } from './renderArchiveDriver.ts';
 import { RENDER_FAILED_DEPLOY_STATUSES, renderPlanForMemoryMb } from './renderPlans.ts';
 import { deleteRenderResource, sendRenderRequest } from './renderRequest.ts';
 
-type RenderWorkloadService = {
+type RenderInfrastructureResourceService = {
   id: string;
   name: string;
   suspended?: 'suspended' | 'not_suspended';
@@ -23,7 +23,7 @@ type RenderWorkloadService = {
   };
 };
 
-const requireRenderToken = (credentials: WorkloadCredentials): string => {
+const requireRenderToken = (credentials: InfrastructureResourceCredentials): string => {
   if (!credentials.token) {
     throw new InfraError('authentication_failed', 'Render API token is required', {
       provider: 'render',
@@ -33,9 +33,9 @@ const requireRenderToken = (credentials: WorkloadCredentials): string => {
 };
 
 const mapRenderRuntimeState = (
-  service: RenderWorkloadService,
+  service: RenderInfrastructureResourceService,
   latestDeployStatus?: string,
-): WorkloadRuntimeState => {
+): InfrastructureResourceRuntimeState => {
   if (service.suspended === 'suspended') return 'suspended';
   if (!latestDeployStatus) return 'provisioning';
   if (latestDeployStatus === 'live') return 'running';
@@ -44,18 +44,22 @@ const mapRenderRuntimeState = (
   return 'starting';
 };
 
-export const renderWorkloadDriver: WorkloadDriver = {
+export const renderInfrastructureResourceDriver: InfrastructureResourceDriver = {
   provider: 'render',
-  provisionWorkload: async (
-    credentials: WorkloadCredentials,
-    spec: WorkloadSpec,
-  ): Promise<WorkloadHandle> => {
+  provisionInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    spec: InfrastructureResourceSpec,
+  ): Promise<InfrastructureResourceHandle> => {
     const token = requireRenderToken(credentials);
     assertNoEgressAllowlist(spec.egressAllowlist, 'render');
     if (!credentials.workspaceId) {
-      throw new InfraError('invalid_request', 'Render workload provisioning requires workspaceId', {
-        provider: 'render',
-      });
+      throw new InfraError(
+        'invalid_request',
+        'Render infrastructure resource provisioning requires workspaceId',
+        {
+          provider: 'render',
+        },
+      );
     }
 
     const envVars = Object.entries({
@@ -66,7 +70,10 @@ export const renderWorkloadDriver: WorkloadDriver = {
     const serviceType = spec.port?.publicHttps ? 'web_service' : 'background_worker';
     const region = spec.region ?? RENDER_REGION;
     const plan = renderPlanForMemoryMb(spec.memoryMb).id;
-    const created = await sendRenderRequest<{ service: RenderWorkloadService; deployId?: string }>(
+    const created = await sendRenderRequest<{
+      service: RenderInfrastructureResourceService;
+      deployId?: string;
+    }>(
       token,
       '/services',
       {
@@ -104,7 +111,7 @@ export const renderWorkloadDriver: WorkloadDriver = {
 
     return {
       provider: 'render',
-      workloadId: created.service.id,
+      externalId: created.service.id,
       name: created.service.name,
       region: created.service.serviceDetails?.region ?? region,
       url: created.service.serviceDetails?.url,
@@ -113,39 +120,39 @@ export const renderWorkloadDriver: WorkloadDriver = {
       metadata: created.deployId ? { deployId: created.deployId } : undefined,
     };
   },
-  suspendWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  suspendInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const token = requireRenderToken(credentials);
     await sendRenderRequest(
       token,
-      `/services/${encodeURIComponent(handle.workloadId)}/suspend`,
+      `/services/${encodeURIComponent(handle.externalId)}/suspend`,
       { method: 'POST' },
       credentials.apiUrl,
     );
     return handle;
   },
-  wakeWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadHandle> => {
+  wakeInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceHandle> => {
     const token = requireRenderToken(credentials);
     await sendRenderRequest(
       token,
-      `/services/${encodeURIComponent(handle.workloadId)}/resume`,
+      `/services/${encodeURIComponent(handle.externalId)}/resume`,
       { method: 'POST' },
       credentials.apiUrl,
     );
     return handle;
   },
-  fetchWorkloadStatus: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadStatus> => {
+  fetchInfrastructureResourceStatus: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceStatus> => {
     const token = requireRenderToken(credentials);
-    const encodedId = encodeURIComponent(handle.workloadId);
-    const service = await sendRenderRequest<RenderWorkloadService>(
+    const encodedId = encodeURIComponent(handle.externalId);
+    const service = await sendRenderRequest<RenderInfrastructureResourceService>(
       token,
       `/services/${encodedId}`,
       {},
@@ -160,7 +167,7 @@ export const renderWorkloadDriver: WorkloadDriver = {
     const latestDeployStatus = deploys[0]?.deploy.status;
     return {
       provider: 'render',
-      workloadId: service.id,
+      externalId: service.id,
       state: mapRenderRuntimeState(service, latestDeployStatus),
       providerState:
         service.suspended === 'suspended' ? 'suspended' : (latestDeployStatus ?? 'provisioning'),
@@ -171,15 +178,15 @@ export const renderWorkloadDriver: WorkloadDriver = {
       updatedAt: new Date().toISOString(),
     };
   },
-  fetchWorkloadUsage: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
-  ): Promise<WorkloadUsage> => {
-    await renderWorkloadDriver.fetchWorkloadStatus(credentials, handle);
+  fetchInfrastructureResourceUsage: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
+  ): Promise<InfrastructureResourceUsage> => {
+    await renderInfrastructureResourceDriver.fetchInfrastructureResourceStatus(credentials, handle);
     const nowIso = new Date().toISOString();
     return {
       provider: 'render',
-      workloadId: handle.workloadId,
+      externalId: handle.externalId,
       memoryMb: handle.memoryMb ?? 0,
       vcpus: handle.vcpus ?? 0,
       activeSeconds: 0,
@@ -190,14 +197,14 @@ export const renderWorkloadDriver: WorkloadDriver = {
       windowEndIso: nowIso,
     };
   },
-  destroyWorkload: async (
-    credentials: WorkloadCredentials,
-    handle: WorkloadHandle,
+  destroyInfrastructureResource: async (
+    credentials: InfrastructureResourceCredentials,
+    handle: InfrastructureResourceHandle,
   ): Promise<void> => {
     const token = requireRenderToken(credentials);
     await deleteRenderResource(
       token,
-      `/services/${encodeURIComponent(handle.workloadId)}`,
+      `/services/${encodeURIComponent(handle.externalId)}`,
       credentials.apiUrl,
     );
   },

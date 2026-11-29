@@ -14,7 +14,7 @@ import {
   fetchRailwayServiceGitHubConnectionStatus,
   InfraError,
   railwayArchiveDriver,
-  railwayWorkloadDriver,
+  railwayInfrastructureResourceDriver,
   renameRailwayEnvironment,
   renameRailwayService,
   renameRailwayVolume,
@@ -477,14 +477,14 @@ describe('railwayArchiveDriver', () => {
   });
 });
 
-describe('railwayWorkloadDriver and shared Railway helpers', () => {
+describe('railwayInfrastructureResourceDriver and shared Railway helpers', () => {
   beforeEach(resetState);
 
   it('provisions, checks status/unmetered usage, stops, wakes, fails closed on egressAllowlist, and destroys', async () => {
     const credentials = { token: FAKE_TOKEN, workspaceId: 'workspace-1', apiUrl: `${apiUrl}/` };
 
     await expect(
-      railwayWorkloadDriver.provisionWorkload(credentials, {
+      railwayInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: 'blocked-egress',
         image: 'ghcr.io/example/worker:1.0.0',
         memoryMb: 1024,
@@ -493,46 +493,63 @@ describe('railwayWorkloadDriver and shared Railway helpers', () => {
       }),
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'railway' });
 
-    const handle = await railwayWorkloadDriver.provisionWorkload(credentials, {
-      name: 'worker-host-1',
-      image: 'ghcr.io/example/worker:1.0.0',
-      memoryMb: 2048,
-      vcpus: 2,
-      region: 'us-east',
-      env: { NODE_ENV: 'production' },
-      volume: { name: 'data', mountPath: '/data' },
-      port: { internalPort: 4500, publicHttps: true },
-      healthcheckPath: '/health',
-    });
+    const handle = await railwayInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'worker-host-1',
+        image: 'ghcr.io/example/worker:1.0.0',
+        memoryMb: 2048,
+        vcpus: 2,
+        region: 'us-east',
+        env: { NODE_ENV: 'production' },
+        volume: { name: 'data', mountPath: '/data' },
+        port: { internalPort: 4500, publicHttps: true },
+        healthcheckPath: '/health',
+      },
+    );
     expect(handle.provider).toBe('railway');
     expect(handle.region).toBeUndefined();
     expect(handle.url).toBe('https://archive.up.railway.app');
 
-    const usage = await railwayWorkloadDriver.fetchWorkloadUsage(credentials, handle);
+    const usage = await railwayInfrastructureResourceDriver.fetchInfrastructureResourceUsage(
+      credentials,
+      handle,
+    );
     expect(usage).toMatchObject({ activeSeconds: 0, suspendedSeconds: 0, metered: false });
 
-    await railwayWorkloadDriver.suspendWorkload(credentials, handle);
+    await railwayInfrastructureResourceDriver.suspendInfrastructureResource(credentials, handle);
     expect(state.stoppedDeployments).toHaveLength(1);
-    expect((await railwayWorkloadDriver.fetchWorkloadStatus(credentials, handle)).state).toBe(
-      'stopped',
-    );
+    expect(
+      (
+        await railwayInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+          credentials,
+          handle,
+        )
+      ).state,
+    ).toBe('stopped');
 
-    const woken = await railwayWorkloadDriver.wakeWorkload(credentials, handle);
+    const woken = await railwayInfrastructureResourceDriver.wakeInfrastructureResource(
+      credentials,
+      handle,
+    );
     expect(woken.metadata?.deploymentId).toBeDefined();
 
-    await railwayWorkloadDriver.destroyWorkload(credentials, handle);
-    expect(state.deletedServices).toEqual([handle.workloadId]);
+    await railwayInfrastructureResourceDriver.destroyInfrastructureResource(credentials, handle);
+    expect(state.deletedServices).toEqual([handle.externalId]);
   });
 
   it('adopts projectId without environmentId, matches volume mountPath, supports commitSha/latestCommit deploys, GitHub, and buckets', async () => {
     const credentials = { token: FAKE_TOKEN, workspaceId: 'workspace-1', apiUrl };
-    const handle = await railwayWorkloadDriver.provisionWorkload(credentials, {
-      name: 'web-api',
-      image: 'node:22',
-      memoryMb: 1024,
-      vcpus: 1,
-      volume: { name: 'uploads', mountPath: '/uploads' },
-    });
+    const handle = await railwayInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'web-api',
+        image: 'node:22',
+        memoryMb: 1024,
+        vcpus: 1,
+        volume: { name: 'uploads', mountPath: '/uploads' },
+      },
+    );
 
     const projectId = handle.projectId ?? '';
     const environmentId = handle.environmentId ?? '';
@@ -556,46 +573,46 @@ describe('railwayWorkloadDriver and shared Railway helpers', () => {
       FAKE_TOKEN,
       projectId,
       environmentId,
-      handle.workloadId,
+      handle.externalId,
       '/cache',
       apiUrl,
     );
-    expect(state.services.get(handle.workloadId)?.volumeMounts).toEqual(['/uploads', '/cache']);
+    expect(state.services.get(handle.externalId)?.volumeMounts).toEqual(['/uploads', '/cache']);
 
     // commitSha + latestCommit deploy helpers
     await deployRailwayServiceInstance(
       FAKE_TOKEN,
-      handle.workloadId,
+      handle.externalId,
       environmentId,
       { commitSha: 'abc123' },
       apiUrl,
     );
     expect(state.commitShaDeploys.at(-1)).toEqual({
-      serviceId: handle.workloadId,
+      serviceId: handle.externalId,
       commitSha: 'abc123',
     });
     await deployRailwayServiceLatestCommit(
       FAKE_TOKEN,
-      handle.workloadId,
+      handle.externalId,
       environmentId,
       { latestCommit: true },
       apiUrl,
     );
     expect(state.latestCommitDeploys).toEqual([
-      { serviceId: handle.workloadId, environmentId, latestCommit: true },
+      { serviceId: handle.externalId, environmentId, latestCommit: true },
     ]);
 
     expect(
       await fetchRailwayServiceGitHubConnectionStatus(
         FAKE_TOKEN,
-        handle.workloadId,
+        handle.externalId,
         environmentId,
         apiUrl,
       ),
     ).toBe(false);
     await connectRailwayServiceToGitHub(
       FAKE_TOKEN,
-      handle.workloadId,
+      handle.externalId,
       environmentId,
       'inixiative/kingdom',
       'main',
@@ -604,7 +621,7 @@ describe('railwayWorkloadDriver and shared Railway helpers', () => {
     expect(
       await fetchRailwayServiceGitHubConnectionStatus(
         FAKE_TOKEN,
-        handle.workloadId,
+        handle.externalId,
         environmentId,
         apiUrl,
       ),
@@ -623,7 +640,7 @@ describe('railwayWorkloadDriver and shared Railway helpers', () => {
     );
     expect(creds.accessKeyId).toBe('AKIA_TEST');
 
-    const renamed = await renameRailwayService(FAKE_TOKEN, handle.workloadId, 'api-prod', apiUrl);
+    const renamed = await renameRailwayService(FAKE_TOKEN, handle.externalId, 'api-prod', apiUrl);
     expect(renamed.name).toBe('api-prod');
     await renameRailwayEnvironment(FAKE_TOKEN, environmentId, 'prod', apiUrl);
     expect((await fetchRailwayProjectEnvironments(FAKE_TOKEN, projectId, apiUrl))[0]?.name).toBe(

@@ -3,7 +3,7 @@ import { InfraError } from '../core/infraError.ts';
 const DEFAULT_CONCURRENCY_RETRY_FLOOR_MS = 1_000;
 
 export type StaggeredWakeRequest = {
-  readonly workloadId: string;
+  readonly externalId: string;
   readonly priority?: number;
   readonly requestedAtMs: number;
 };
@@ -33,14 +33,14 @@ const compareWakeRequests = (left: StaggeredWakeRequest, right: StaggeredWakeReq
   if (priorityDiff !== 0) return priorityDiff;
   const requestedDiff = left.requestedAtMs - right.requestedAtMs;
   if (requestedDiff !== 0) return requestedDiff;
-  return left.workloadId < right.workloadId ? -1 : left.workloadId > right.workloadId ? 1 : 0;
+  return left.externalId < right.externalId ? -1 : left.externalId > right.externalId ? 1 : 0;
 };
 
 const deduplicateRequests = (requests: readonly StaggeredWakeRequest[]): StaggeredWakeRequest[] => {
-  const byWorkloadId = new Map<string, StaggeredWakeRequest>();
+  const byExternalId = new Map<string, StaggeredWakeRequest>();
   for (const request of requests) {
-    if (!request.workloadId) {
-      throw new InfraError('invalid_request', 'StaggeredWakeRequest.workloadId must be non-empty');
+    if (!request.externalId) {
+      throw new InfraError('invalid_request', 'StaggeredWakeRequest.externalId must be non-empty');
     }
     if (!Number.isFinite(request.requestedAtMs)) {
       throw new InfraError(
@@ -52,12 +52,12 @@ const deduplicateRequests = (requests: readonly StaggeredWakeRequest[]): Stagger
       throw new InfraError('invalid_request', `priority must be finite (got ${request.priority})`);
     }
 
-    const existing = byWorkloadId.get(request.workloadId);
+    const existing = byExternalId.get(request.externalId);
     if (!existing || compareWakeRequests(request, existing) < 0) {
-      byWorkloadId.set(request.workloadId, request);
+      byExternalId.set(request.externalId, request);
     }
   }
-  return [...byWorkloadId.values()];
+  return [...byExternalId.values()];
 };
 
 export const planStaggeredWakes = (

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { firecrackerWorkloadDriver } from '../src/index.ts';
+import { firecrackerInfrastructureResourceDriver } from '../src/index.ts';
 
 type VmState = {
   id: string;
@@ -107,7 +107,7 @@ afterAll(() => {
   unixServer.stop(true);
 });
 
-describe('firecrackerWorkloadDriver', () => {
+describe('firecrackerInfrastructureResourceDriver', () => {
   beforeEach(() => {
     httpVm = createVmState();
     unixVm = createVmState();
@@ -115,28 +115,31 @@ describe('firecrackerWorkloadDriver', () => {
 
   it('configures microVM with track_dirty_pages, snapshots, loads snapshot, checks unmetered usage, and state-guards destroy', async () => {
     const credentials = { apiUrl: `http://127.0.0.1:${httpServer.port}/` };
-    const handle = await firecrackerWorkloadDriver.provisionWorkload(credentials, {
-      name: 'worker-fc-1',
-      image: '/var/lib/firecracker/rootfs.ext4',
-      memoryMb: 1536,
-      vcpus: 2,
-      trackDirtyPages: true,
-      kernelImagePath: '/var/lib/firecracker/vmlinux-6.1',
-      volume: {
-        name: 'workspace',
-        mountPath: '/workspace',
-        hostPath: '/var/lib/firecracker/work.ext4',
+    const handle = await firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'worker-fc-1',
+        image: '/var/lib/firecracker/rootfs.ext4',
+        memoryMb: 1536,
+        vcpus: 2,
+        trackDirtyPages: true,
+        kernelImagePath: '/var/lib/firecracker/vmlinux-6.1',
+        volume: {
+          name: 'workspace',
+          mountPath: '/workspace',
+          hostPath: '/var/lib/firecracker/work.ext4',
+        },
+        networkInterface: {
+          ifaceId: 'eth0',
+          hostDevName: 'tap0',
+          guestMac: 'AA:FC:00:00:00:01',
+        },
+        snapshotPath: '/snapshots/fc-vm-1.snap',
+        memFilePath: '/snapshots/fc-vm-1.mem',
       },
-      networkInterface: {
-        ifaceId: 'eth0',
-        hostDevName: 'tap0',
-        guestMac: 'AA:FC:00:00:00:01',
-      },
-      snapshotPath: '/snapshots/fc-vm-1.snap',
-      memFilePath: '/snapshots/fc-vm-1.mem',
-    });
+    );
 
-    expect(handle.workloadId).toBe('fc-vm-1');
+    expect(handle.externalId).toBe('fc-vm-1');
     expect(httpVm.machineConfig).toMatchObject({ track_dirty_pages: true });
     expect(httpVm.drives.workspace).toMatchObject({
       path_on_host: '/var/lib/firecracker/work.ext4',
@@ -151,45 +154,74 @@ describe('firecrackerWorkloadDriver', () => {
       'GET /',
     ]);
 
-    const suspendedHandle = await firecrackerWorkloadDriver.suspendWorkload(credentials, handle);
+    const suspendedHandle =
+      await firecrackerInfrastructureResourceDriver.suspendInfrastructureResource(
+        credentials,
+        handle,
+      );
     expect(suspendedHandle.snapshotPath).toBe('/snapshots/fc-vm-1.snap');
     expect(httpVm.snapshots).toHaveLength(1);
 
-    // destroyWorkload on Paused VM does NOT send SendCtrlAltDel
-    await firecrackerWorkloadDriver.destroyWorkload(credentials, suspendedHandle);
+    // destroyInfrastructureResource on Paused VM does NOT send SendCtrlAltDel
+    await firecrackerInfrastructureResourceDriver.destroyInfrastructureResource(
+      credentials,
+      suspendedHandle,
+    );
     expect(httpVm.actions).not.toContain('SendCtrlAltDel');
 
     // Resume from Paused state uses PATCH /vm Resumed
-    await firecrackerWorkloadDriver.wakeWorkload(credentials, suspendedHandle);
-    expect((await firecrackerWorkloadDriver.fetchWorkloadStatus(credentials, handle)).state).toBe(
-      'running',
+    await firecrackerInfrastructureResourceDriver.wakeInfrastructureResource(
+      credentials,
+      suspendedHandle,
     );
+    expect(
+      (
+        await firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+          credentials,
+          handle,
+        )
+      ).state,
+    ).toBe('running');
 
     // Cold restore from Not started uses PUT /snapshot/load with track_dirty_pages (never deprecated enable_diff_snapshots)
     httpVm.state = 'Not started';
-    await firecrackerWorkloadDriver.wakeWorkload(credentials, suspendedHandle);
+    await firecrackerInfrastructureResourceDriver.wakeInfrastructureResource(
+      credentials,
+      suspendedHandle,
+    );
     expect(httpVm.snapshotLoads[0]).toMatchObject({
       track_dirty_pages: true,
       resume_vm: true,
     });
     expect(httpVm.snapshotLoads[0]).not.toHaveProperty('enable_diff_snapshots');
 
-    const usage = await firecrackerWorkloadDriver.fetchWorkloadUsage(credentials, handle);
+    const usage = await firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceUsage(
+      credentials,
+      handle,
+    );
     expect(usage).toMatchObject({ activeSeconds: 0, suspendedSeconds: 0, metered: false });
 
-    // destroyWorkload on Running VM sends SendCtrlAltDel
-    await firecrackerWorkloadDriver.destroyWorkload(credentials, handle);
-    expect(httpVm.actions).toContain('SendCtrlAltDel');
-    expect((await firecrackerWorkloadDriver.fetchWorkloadStatus(credentials, handle)).state).toBe(
-      'stopped',
+    // destroyInfrastructureResource on Running VM sends SendCtrlAltDel
+    await firecrackerInfrastructureResourceDriver.destroyInfrastructureResource(
+      credentials,
+      handle,
     );
+    expect(httpVm.actions).toContain('SendCtrlAltDel');
+    expect(
+      (
+        await firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
+          credentials,
+          handle,
+        )
+      ).state,
+    ).toBe('stopped');
   });
 
   it('rejects path traversal IDs, rootfs volume clobbering, missing hostPath, and egressAllowlist', async () => {
     const credentials = { apiUrl: `http://127.0.0.1:${httpServer.port}` };
 
     await expect(
-      firecrackerWorkloadDriver.provisionWorkload(credentials, {
+      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: '../escape',
         image: '/images/rootfs.ext4',
         memoryMb: 1024,
@@ -198,14 +230,14 @@ describe('firecrackerWorkloadDriver', () => {
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
 
     await expect(
-      firecrackerWorkloadDriver.suspendWorkload(credentials, {
+      firecrackerInfrastructureResourceDriver.suspendInfrastructureResource(credentials, {
         provider: 'firecracker',
-        workloadId: 'bad/id',
+        externalId: 'bad/id',
       }),
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
 
     await expect(
-      firecrackerWorkloadDriver.provisionWorkload(credentials, {
+      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: 'clobber-rootfs',
         image: '/images/rootfs.ext4',
         memoryMb: 1024,
@@ -215,7 +247,7 @@ describe('firecrackerWorkloadDriver', () => {
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
 
     await expect(
-      firecrackerWorkloadDriver.provisionWorkload(credentials, {
+      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: 'missing-hostpath',
         image: '/images/rootfs.ext4',
         memoryMb: 1024,
@@ -225,7 +257,7 @@ describe('firecrackerWorkloadDriver', () => {
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
 
     await expect(
-      firecrackerWorkloadDriver.provisionWorkload(credentials, {
+      firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(credentials, {
         name: 'egress-blocked',
         image: '/images/rootfs.ext4',
         memoryMb: 1024,
@@ -237,22 +269,28 @@ describe('firecrackerWorkloadDriver', () => {
 
   it('communicates directly over a Unix domain socket and validates transport', async () => {
     const credentials = { unixSocketPath };
-    const handle = await firecrackerWorkloadDriver.provisionWorkload(credentials, {
-      name: 'unix-fc-vm',
-      image: '/images/rootfs.ext4',
-      memoryMb: 1024,
-      vcpus: 1,
-    });
+    const handle = await firecrackerInfrastructureResourceDriver.provisionInfrastructureResource(
+      credentials,
+      {
+        name: 'unix-fc-vm',
+        image: '/images/rootfs.ext4',
+        memoryMb: 1024,
+        vcpus: 1,
+      },
+    );
     expect(handle.provider).toBe('firecracker');
     expect(unixVm.state).toBe('Running');
 
-    await firecrackerWorkloadDriver.suspendWorkload(credentials, handle);
+    await firecrackerInfrastructureResourceDriver.suspendInfrastructureResource(
+      credentials,
+      handle,
+    );
     expect(unixVm.state).toBe('Paused');
 
     await expect(
-      firecrackerWorkloadDriver.fetchWorkloadStatus(
+      firecrackerInfrastructureResourceDriver.fetchInfrastructureResourceStatus(
         {},
-        { provider: 'firecracker', workloadId: 'x' },
+        { provider: 'firecracker', externalId: 'x' },
       ),
     ).rejects.toMatchObject({ code: 'invalid_request', provider: 'firecracker' });
   });
