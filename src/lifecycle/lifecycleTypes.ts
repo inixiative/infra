@@ -1,6 +1,6 @@
 import type { InfraProviderId } from '../core/providers.ts';
 
-export const INFRASTRUCTURE_RESOURCE_STATES = [
+export const INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES = [
   'provisioning',
   'booting',
   'warm',
@@ -14,7 +14,8 @@ export const INFRASTRUCTURE_RESOURCE_STATES = [
   'orphaned',
 ] as const;
 
-export type InfrastructureResourceState = (typeof INFRASTRUCTURE_RESOURCE_STATES)[number];
+export type InfrastructureResourceLifecycleState =
+  (typeof INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES)[number];
 
 export const INFRASTRUCTURE_RESOURCE_CLASSES = [
   'warm-interactive',
@@ -54,10 +55,9 @@ export type InfrastructureResourceLifecyclePolicy = {
 };
 
 export type InfrastructureResourceLifecycleSnapshot = {
-  readonly externalId: string;
   readonly infrastructureResourceClass: InfrastructureResourceClass;
   readonly provider: InfraProviderId;
-  readonly state: InfrastructureResourceState;
+  readonly state: InfrastructureResourceLifecycleState;
   readonly createdAtMs: number;
   readonly lastActivityAtMs: number;
   readonly stateEnteredAtMs: number;

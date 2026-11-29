@@ -11,14 +11,14 @@ export {
 } from './lifecyclePolicy.ts';
 export {
   INFRASTRUCTURE_RESOURCE_CLASSES,
-  INFRASTRUCTURE_RESOURCE_STATES,
+  INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES,
   type InfrastructureResourceClass,
   type InfrastructureResourceIdleAction,
   type InfrastructureResourceLifecycleAction,
   type InfrastructureResourceLifecycleDecision,
   type InfrastructureResourceLifecyclePolicy,
   type InfrastructureResourceLifecycleSnapshot,
-  type InfrastructureResourceState,
+  type InfrastructureResourceLifecycleState,
   type WarmRetentionMode,
   type WorkingHoursSchedule,
 } from './lifecycleTypes.ts';

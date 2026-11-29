@@ -125,7 +125,7 @@ const collectSubpathErrors = async (
       subpath: `lifecycle/index.${ext}`,
       code: 'invalid_request',
       error: catchThrown(() =>
-        lifecycle.planStaggeredWakes([{ externalId: '', requestedAtMs: 0 }], 0, {
+        lifecycle.planStaggeredWakes([{ infrastructureResourceId: '', requestedAtMs: 0 }], 0, {
           maxConcurrentWakes: 1,
           minSpacingMs: 0,
         }),

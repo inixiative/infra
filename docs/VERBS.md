@@ -106,7 +106,9 @@ Drivers and constants: `FIRECRACKER_DEFAULT_BASE_URL`, `firecrackerInfrastructur
 | plan | `planStaggeredWakes` | Deduplicates and partitions concurrent wake requests into immediate launches and monotonically spaced/deferred launches to prevent thundering herds. |
 | project | `projectHostingMonthlyCost` | Projects raw provider COGS and marked-up monthly hosting price from active/suspended hours, memory, vCPUs, and rootfs size. |
 
-Constants: `INFRASTRUCTURE_RESOURCE_STATES`, `INFRASTRUCTURE_RESOURCE_CLASSES`, `HOSTING_PRICING_RATES`.
+Constants: `INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES`, `INFRASTRUCTURE_RESOURCE_CLASSES`, `HOSTING_PRICING_RATES`.
+
+Two state lists, not one: `InfrastructureResourceLifecycleState` is where Kingdom holds a resource in its own lifecycle (the same eleven values as Kingdom's `InfrastructureResourceState` column); `InfrastructureResourceRuntimeState` is what a provider reports the resource doing right now, normalized from its raw `providerState`.
 
 ## Exported Types
 
@@ -119,7 +121,7 @@ Constants: `INFRASTRUCTURE_RESOURCE_STATES`, `INFRASTRUCTURE_RESOURCE_CLASSES`, 
 `ArchiveHostingDriver`, `RailwayNamedResource`, `RailwayProjectSummary`,
 `RailwayServiceInstanceInfo`, `RailwayServiceInstanceUpdateInput`, `RailwayBucketCredentials`,
 `RenderPlanId`, `RenderPlanTier`, `RenderRequestInit`, `FlyRequestInit`, `FirecrackerTransport`,
-`FirecrackerRequestInit`, `InfrastructureResourceState`, `InfrastructureResourceClass`, `WarmRetentionMode`,
+`FirecrackerRequestInit`, `InfrastructureResourceLifecycleState`, `InfrastructureResourceClass`, `WarmRetentionMode`,
 `WorkingHoursSchedule`, `InfrastructureResourceIdleAction`, `InfrastructureResourceLifecyclePolicy`,
 `InfrastructureResourceLifecyclePolicyOptions`, `InfrastructureResourceLifecycleSnapshot`, `InfrastructureResourceLifecycleAction`,
 `InfrastructureResourceLifecycleDecision`, `StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`,

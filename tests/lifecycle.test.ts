@@ -15,7 +15,6 @@ const BASE_TIME = Date.UTC(2026, 10, 23, 14, 0, 0); // Monday 14:00 UTC
 const baseSnapshot = (
   overrides: Partial<InfrastructureResourceLifecycleSnapshot> = {},
 ): InfrastructureResourceLifecycleSnapshot => ({
-  externalId: 'wk-1',
   infrastructureResourceClass: 'warm-interactive',
   provider: 'fly',
   state: 'warm',
@@ -334,37 +333,37 @@ describe('defaultInfrastructureResourceLifecyclePolicy and evaluateInfrastructur
 });
 
 describe('planStaggeredWakes', () => {
-  it('deduplicates externalIds, sorts deterministically, and advances timestamps monotonically when slots=0 (H8)', () => {
+  it('deduplicates infrastructureResourceIds, sorts deterministically, and advances timestamps monotonically when slots=0 (H8)', () => {
     const requests = [
-      { externalId: 'proj-b', priority: 1, requestedAtMs: 500 },
-      { externalId: 'proj-b', priority: 5, requestedAtMs: 1200 }, // higher-priority duplicate wins
-      { externalId: 'proj-a', priority: 10, requestedAtMs: 2000 },
-      { externalId: 'proj-c', priority: 1, requestedAtMs: 1000 },
+      { infrastructureResourceId: 'resource-b', priority: 1, requestedAtMs: 500 },
+      { infrastructureResourceId: 'resource-b', priority: 5, requestedAtMs: 1200 }, // higher-priority duplicate wins
+      { infrastructureResourceId: 'resource-a', priority: 10, requestedAtMs: 2000 },
+      { infrastructureResourceId: 'resource-c', priority: 1, requestedAtMs: 1000 },
     ];
 
     const plan = planStaggeredWakes(requests, 5_000, {
       maxConcurrentWakes: 2,
       minSpacingMs: 4_000,
     });
-    expect(plan.launchNow.map((r) => r.externalId)).toEqual(['proj-a']);
+    expect(plan.launchNow.map((r) => r.infrastructureResourceId)).toEqual(['resource-a']);
     expect(
       plan.defer.map((d) => ({
-        id: d.request.externalId,
+        id: d.request.infrastructureResourceId,
         prio: d.request.priority,
         at: d.earliestLaunchAtMs,
         reason: d.reason,
       })),
     ).toEqual([
-      { id: 'proj-b', prio: 5, at: 9_000, reason: 'spacing_interval' },
-      { id: 'proj-c', prio: 1, at: 13_000, reason: 'concurrency_limit' },
+      { id: 'resource-b', prio: 5, at: 9_000, reason: 'spacing_interval' },
+      { id: 'resource-c', prio: 1, at: 13_000, reason: 'concurrency_limit' },
     ]);
 
     // When availableSlots === 0, timestamps are strictly monotonic (no collisions)
     const saturated = planStaggeredWakes(
       [
-        { externalId: 'w1', requestedAtMs: 100 },
-        { externalId: 'w2', requestedAtMs: 200 },
-        { externalId: 'w3', requestedAtMs: 300 },
+        { infrastructureResourceId: 'w1', requestedAtMs: 100 },
+        { infrastructureResourceId: 'w2', requestedAtMs: 200 },
+        { infrastructureResourceId: 'w3', requestedAtMs: 300 },
       ],
       10_000,
       { maxConcurrentWakes: 2, inFlightWakeCount: 2, minSpacingMs: 0 },
@@ -377,7 +376,7 @@ describe('planStaggeredWakes', () => {
       planStaggeredWakes([], Number.NaN, { maxConcurrentWakes: 1, minSpacingMs: 0 }),
     ).toThrow();
     expect(() =>
-      planStaggeredWakes([{ externalId: 'w1', requestedAtMs: Number.NaN }], 1000, {
+      planStaggeredWakes([{ infrastructureResourceId: 'w1', requestedAtMs: Number.NaN }], 1000, {
         maxConcurrentWakes: 1,
         minSpacingMs: 0,
       }),
