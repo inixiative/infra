@@ -13,6 +13,21 @@ order, with the same `(client, input, options?)` shape. Operations are reached t
 provider's `<provider>Operations`, keyed by their catalog key. Services are never operations, never
 granted and never registered as one. A failed call throws `ApiError` from `@inixiative/api-client`.
 
+### Telling a retryable failure from a terminal one
+
+| `ApiError` | What failed | Retry? |
+| --- | --- | --- |
+| `provider_unreachable` | The provider could not be reached, timed out or redirected | Yes |
+| `provider_rate_limited`, `retryAfterMs` when given | The provider throttled the call | Yes, after `retryAfterMs` |
+| `provider_failed`, `providerStatus` 500–599 | The provider failed (HTTP 5xx) | Yes |
+| `provider_failed`, `providerStatus` 400–499; 401, 403 and 404 have their own codes | The provider refused the call (any other 4xx) | No |
+| its mapped code (`railwayGraphqlErrorCode`), `providerStatus` null | A Railway GraphQL error with no HTTP failure | Only for `provider_rate_limited` |
+| `provider_deploy_failed`, the provider's status in `detail` (`CRASHED`, `build_failed`, …) | A deploy the provider reports as failed | No |
+| `invalid_request` | Infra refused the input before any request | No |
+
+So a provider failure is retryable when its code is `provider_unreachable` or
+`provider_rate_limited`, or it is `provider_failed` with a `providerStatus` of 500 or more.
+
 ## Core (`src/core/`, the registries)
 
 | Verb | Name | What it does |
@@ -59,8 +74,8 @@ Every implemented provider implements the same seven services, typed by
 `ArchiveHostingServices`, implemented by Railway and Render: `fetchWorkspaces`,
 `provisionDatabase`, `fetchDatabaseReadiness`, `provisionService`, `fetchServiceReadiness`,
 `fetchServiceFailureStatus`, `deployImage`, `restoreImage`, `fetchImageDeployStatus`,
-`destroyService`. A deployment the provider reports as failed is `ApiError('provider_failed')` with
-the provider's status in `detail`.
+`destroyService`. A deployment the provider reports as failed is
+`ApiError('provider_deploy_failed')` with the provider's status in `detail`.
 
 ## Railway (`src/railway/`)
 

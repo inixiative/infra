@@ -20,6 +20,6 @@ export const fetchRailwayArchiveDatabaseReadiness = async (
   );
   const status = instance.latestDeployment?.status;
   if (status && railwayCrashedDeploymentStatuses.has(status))
-    throw new ApiError('provider_failed', 502, null, status);
+    throw new ApiError('provider_deploy_failed', 502, null, status);
   return status === 'SUCCESS';
 };

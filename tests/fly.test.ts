@@ -293,6 +293,7 @@ describe('flyInfrastructureResourceServices', () => {
     state.nextErrorStatus = 409;
     await expect(fly.fetchInfrastructureResourceStatus(client, handle)).rejects.toMatchObject({
       code: 'provider_failed',
+      providerStatus: 409,
     });
 
     state.nextErrorStatus = 429;
@@ -303,6 +304,7 @@ describe('flyInfrastructureResourceServices', () => {
     state.nextErrorStatus = 503;
     await expect(fly.fetchInfrastructureResourceStatus(client, handle)).rejects.toMatchObject({
       code: 'provider_failed',
+      providerStatus: 503,
     });
   });
 

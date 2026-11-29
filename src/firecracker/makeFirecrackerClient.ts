@@ -1,6 +1,5 @@
 import type { ApiClient, ApiSend } from '@inixiative/api-client';
 import { type ApiTokenSource, bearerAuth } from '@inixiative/api-client/operation';
-import { ensureTrailingSlash } from '../core/ensureTrailingSlash.ts';
 import { makeUnixSocketSend } from '../core/makeUnixSocketSend.ts';
 import { FIRECRACKER_DEFAULT_BASE_URL } from './firecrackerDefaultBaseUrl.ts';
 
@@ -16,5 +15,5 @@ export const makeFirecrackerClient = (
       auth,
       send: makeUnixSocketSend(connection.socketPath),
     };
-  return { baseUrl: ensureTrailingSlash(connection.baseUrl), auth, send: connection.send };
+  return { baseUrl: connection.baseUrl, auth, send: connection.send };
 };

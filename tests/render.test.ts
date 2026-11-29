@@ -234,7 +234,7 @@ describe('renderArchiveHostingServices', () => {
     state.deployStatus = 'build_failed';
     await expect(
       renderArchive.fetchServiceReadiness(client, makeDeployment(running)),
-    ).rejects.toMatchObject({ code: 'provider_failed', detail: 'build_failed' });
+    ).rejects.toMatchObject({ code: 'provider_deploy_failed', detail: 'build_failed' });
     expect(await renderArchive.fetchServiceFailureStatus(client, makeDeployment(running))).toBe(
       true,
     );

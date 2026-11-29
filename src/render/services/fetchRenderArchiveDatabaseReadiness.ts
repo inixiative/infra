@@ -13,6 +13,6 @@ export const fetchRenderArchiveDatabaseReadiness = async (
 ): Promise<boolean> => {
   const postgresId = idOrThrow(deployment.ids.databaseId);
   const { status } = await fetchRenderPostgres(client, { postgresId }, options);
-  if (failedStatuses.has(status)) throw new ApiError('provider_failed', 502, null, status);
+  if (failedStatuses.has(status)) throw new ApiError('provider_deploy_failed', 502, null, status);
   return status === 'available';
 };

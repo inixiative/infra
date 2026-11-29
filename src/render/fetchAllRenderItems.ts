@@ -1,4 +1,4 @@
-import { fetchAllApiPages } from '../core/fetchAllApiPages.ts';
+import { fetchAllApiPages } from '@inixiative/api-client/http/pagination';
 import { renderPageLimit } from './renderPageLimit.ts';
 
 const renderPagination = {
@@ -13,9 +13,10 @@ export const fetchAllRenderItems = <Item>(
     readonly nextCursor: string | null;
   }>,
 ) =>
-  fetchAllApiPages<Item>(renderPagination, (request) =>
-    fetchPage({
-      cursor: typeof request.cursor === 'string' ? request.cursor : undefined,
-      limit: Number(request.limit),
-    }),
-  );
+  fetchAllApiPages<unknown, Item>(renderPagination, {
+    fetchPage: (request) =>
+      fetchPage({
+        cursor: typeof request.cursor === 'string' ? request.cursor : undefined,
+        limit: Number(request.limit),
+      }),
+  });

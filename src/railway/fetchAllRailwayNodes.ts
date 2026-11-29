@@ -1,5 +1,5 @@
 import { graphqlConnectionKeys } from '@inixiative/api-client/graphql';
-import { fetchAllApiPages } from '../core/fetchAllApiPages.ts';
+import { fetchAllApiPages } from '@inixiative/api-client/http/pagination';
 
 const railwayPagination = {
   strategy: 'cursor',
@@ -12,9 +12,10 @@ export const fetchAllRailwayNodes = <Node>(
     readonly nodes: Node[];
   }>,
 ) =>
-  fetchAllApiPages<Node>(railwayPagination, (request) =>
-    fetchPage({
-      after: typeof request.after === 'string' ? request.after : undefined,
-      first: Number(request.first),
-    }),
-  );
+  fetchAllApiPages<unknown, Node>(railwayPagination, {
+    fetchPage: (request) =>
+      fetchPage({
+        after: typeof request.after === 'string' ? request.after : undefined,
+        first: Number(request.first),
+      }),
+  });

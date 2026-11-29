@@ -17,6 +17,6 @@ export const fetchRenderArchiveServiceReadiness = async (
   );
   if (!status) return false;
   if (RENDER_FAILED_DEPLOY_STATUSES.has(status))
-    throw new ApiError('provider_failed', 502, null, status);
+    throw new ApiError('provider_deploy_failed', 502, null, status);
   return status === 'live';
 };

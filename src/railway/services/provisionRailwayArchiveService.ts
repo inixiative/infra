@@ -68,6 +68,6 @@ export const provisionRailwayArchiveService = async (
     ));
   const status = instance.latestDeployment?.status;
   if (status && railwayCrashedDeploymentStatuses.has(status))
-    throw new ApiError('provider_failed', 502, null, status);
+    throw new ApiError('provider_deploy_failed', 502, null, status);
   return { ids: { ...deployment.ids, serviceId }, url: `https://${domain}` };
 };

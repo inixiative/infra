@@ -22,7 +22,10 @@ wake and cost projection. MIT.
 - **Options** are api-client's per call: `auth` (replaces the client's), `logger`, `retry`,
   `signal`, `timeoutMs`. Services pass them to every operation they run.
 - **Errors** are api-client's `ApiError` (`provider_not_found`, `provider_rate_limited`,
-  `invalid_request`, …). There is no infra error class.
+  `invalid_request`, …). There is no infra error class. A failure is retryable when it is
+  `provider_unreachable`, `provider_rate_limited`, or `provider_failed` with a `providerStatus` of
+  500 or more; a deploy the provider reports as failed is `provider_deploy_failed` with the
+  provider's status in `detail`. The table is in [docs/VERBS.md](docs/VERBS.md).
 
 ```ts
 import { flyInfrastructureResourceServices, flyOperations, makeFlyClient } from '@inixiative/infra/fly';

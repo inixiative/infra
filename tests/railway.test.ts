@@ -480,7 +480,15 @@ describe('railwayArchiveHostingServices', () => {
     state.failNext = 'apiToken';
     await expect(railwayArchive.fetchWorkspaces(client)).rejects.toMatchObject({
       code: 'provider_failed',
+      providerStatus: 503,
     });
+
+    const ids = await railwayArchive.provisionDatabase(client, makeDeployment());
+    const database = state.services.get(ids.databaseServiceId ?? '');
+    if (database) database.deploymentStatus = 'CRASHED';
+    await expect(
+      railwayArchive.fetchDatabaseReadiness(client, makeDeployment(ids)),
+    ).rejects.toMatchObject({ code: 'provider_deploy_failed', detail: 'CRASHED' });
 
     const wrong = makeRailwayClient({ token: async () => 'wrong', baseUrl, send: railwayApi });
     await expect(railwayArchive.fetchWorkspaces(wrong)).rejects.toMatchObject({

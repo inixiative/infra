@@ -85,7 +85,7 @@
     "zod": "^4.3.6"
   },
   "dependencies": {
-    "@inixiative/api-client": "^0.2.0"
+    "@inixiative/api-client": "^0.2.4"
   },
   "peerDependencies": {
     "zod": "^4.3.6"
