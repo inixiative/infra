@@ -133,24 +133,27 @@ export {
   type WorkingHoursSchedule,
 } from './lifecycle/index.ts';
 export {
+  createPlanetScaleRoleWhenBranchReady,
   ensurePlanetScaleBranch,
   ensurePlanetScaleDatabase,
   fetchPlanetScaleCliToken,
+  fetchPlanetScaleEnabledRegions,
   makePlanetScaleClient,
   PLANETSCALE_API_URL,
   type PlanetScaleBranch,
   type PlanetScaleDatabase,
   type PlanetScaleOrganization,
   type PlanetScalePassword,
+  type PlanetScaleReadyWaitOptions,
   type PlanetScaleRegion,
   type PlanetScaleRole,
   type PlanetScaleServiceToken,
   planetscaleOperations,
+  planetscalePagination,
   planetscaleRoleConnectionUrl,
   renamePlanetScaleBranch,
   waitForPlanetScaleBranchReady,
 } from './planetscale/index.ts';
-export { type ProviderClientOptions } from './providerClient/providerClientOptions.ts';
 export {
   connectRailwayServiceToGitHub,
   createRailwayBucket,
@@ -216,7 +219,6 @@ export {
   RESEND_API_URL,
   type ResendDomain,
   resendOperations,
-  verifyAndFetchResendDomain,
 } from './resend/index.ts';
 export {
   ensureVercelProject,
