@@ -1,6 +1,6 @@
 # `@inixiative/infra`
 
-Standalone MIT infrastructure and hosting drivers plus infrastructure resource lifecycle, wind-down, staggered wake, and monthly cost projection — zero runtime dependencies, pure TypeScript over standard Web `fetch` and `node:http` APIs.
+Standalone MIT infrastructure and hosting drivers plus infrastructure resource lifecycle, wind-down, staggered wake, and monthly cost projection — pure TypeScript over standard Web `fetch` and `node:http` APIs, with provider calls built on `@inixiative/api-client`.
 
 ## What lives here
 
@@ -11,9 +11,19 @@ Standalone MIT infrastructure and hosting drivers plus infrastructure resource l
 - **Firecracker (`src/firecracker/`)**: `sendFirecrackerRequest` and `firecrackerInfrastructureResourceDriver` over Unix domain socket or HTTP control plane (boot config, `track_dirty_pages` snapshot create/load, pause/resume, state-checked destroy).
 - **Lifecycle engine (`src/lifecycle/`)**: deterministic zero-I/O state evaluation for generic profiles (`warm-interactive`, `warm-pool`, `batch-worker`, `ephemeral-session`, `always-on`), thundering-herd prevention (`planStaggeredWakes`), and raw COGS + managed-markup projection (`projectHostingMonthlyCost`).
 
+- **Provider operations (`src/vercel/`, `src/planetscale/`, `src/cloudflare/`, `src/infisical/`, `src/resend/`)**: every Vercel, PlanetScale, Cloudflare (Pages), Infisical (including its Railway and Vercel connections and syncs) and Resend call is one `@inixiative/api-client` operation in that provider's `<provider>Operations` registry, called `(client, input, options?)` from any server. `make<Provider>Client({ token | tokenSource, baseUrl?, send? })` builds the client; `fetchVercelCliToken`, `fetchPlanetScaleCliToken` and `fetchInfisicalCliToken` read a logged-in CLI's credential as a token source. Ensure-style compositions (find or create a project, ensure a sync) are services in `src/<provider>/services/`. Failures are `ApiError`. These take `zod` as a peer dependency.
+
+```ts
+import { ensureVercelProject, makeVercelClient, vercelOperations } from '@inixiative/infra/vercel';
+
+const vercel = makeVercelClient({ token: process.env.VERCEL_TOKEN ?? '' });
+const project = await ensureVercelProject(vercel, { name: 'app-web', teamId });
+await vercelOperations['projects.link'](vercel, { idOrName: project.id, teamId, type: 'github', repo: 'org/app' });
+```
+
 ## Naming & vocabulary
 
-Every exported symbol across all six entry points is cataloged in [docs/VERBS.md](docs/VERBS.md) and enforced by `tests/verbs.test.ts`.
+Every exported symbol across every entry point is cataloged in [docs/VERBS.md](docs/VERBS.md) and enforced by `tests/verbs.test.ts`.
 - `fetch*` for I/O reads; noun phrases for pure in-memory lookups (no `get*`).
 - `send*` for low-level HTTP/GraphQL/socket calls.
 - Error codes are `snake_case`; functions and methods are `camelCase`.

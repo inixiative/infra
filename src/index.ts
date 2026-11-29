@@ -1,4 +1,13 @@
 export {
+  CLOUDFLARE_API_URL,
+  type CloudflareAccount,
+  type CloudflarePagesEnvVars,
+  type CloudflarePagesProject,
+  cloudflareOperations,
+  ensureCloudflarePagesProject,
+  makeCloudflareClient,
+} from './cloudflare/index.ts';
+export {
   ARCHIVE_DATABASE,
   ARCHIVE_IMAGE,
   ARCHIVE_PORT,
@@ -75,6 +84,29 @@ export {
   sendFlyRequest,
 } from './fly/index.ts';
 export {
+  ensureInfisicalFolder,
+  ensureInfisicalProject,
+  ensureInfisicalRailwayConnection,
+  ensureInfisicalRailwaySync,
+  ensureInfisicalSecretImport,
+  ensureInfisicalVercelConnection,
+  ensureInfisicalVercelSync,
+  fetchInfisicalCliToken,
+  INFISICAL_API_URL,
+  type InfisicalAppConnection,
+  type InfisicalEnvironment,
+  type InfisicalFolder,
+  type InfisicalOrganization,
+  type InfisicalProject,
+  type InfisicalRailwaySync,
+  type InfisicalSecretImport,
+  type InfisicalVercelSync,
+  infisicalOperations,
+  infisicalProjectSlug,
+  makeInfisicalClient,
+  renameInfisicalEnvironment,
+} from './infisical/index.ts';
+export {
   type DeferredWake,
   type DeferredWakeReason,
   defaultInfrastructureResourceLifecyclePolicy,
@@ -100,6 +132,25 @@ export {
   type WarmRetentionMode,
   type WorkingHoursSchedule,
 } from './lifecycle/index.ts';
+export {
+  ensurePlanetScaleBranch,
+  ensurePlanetScaleDatabase,
+  fetchPlanetScaleCliToken,
+  makePlanetScaleClient,
+  PLANETSCALE_API_URL,
+  type PlanetScaleBranch,
+  type PlanetScaleDatabase,
+  type PlanetScaleOrganization,
+  type PlanetScalePassword,
+  type PlanetScaleRegion,
+  type PlanetScaleRole,
+  type PlanetScaleServiceToken,
+  planetscaleOperations,
+  planetscaleRoleConnectionUrl,
+  renamePlanetScaleBranch,
+  waitForPlanetScaleBranchReady,
+} from './planetscale/index.ts';
+export { type ProviderClientOptions } from './providerClient/providerClientOptions.ts';
 export {
   connectRailwayServiceToGitHub,
   createRailwayBucket,
@@ -159,3 +210,22 @@ export {
   renderPlanForMemoryMb,
   sendRenderRequest,
 } from './render/index.ts';
+export {
+  ensureResendDomain,
+  makeResendClient,
+  RESEND_API_URL,
+  type ResendDomain,
+  resendOperations,
+  verifyAndFetchResendDomain,
+} from './resend/index.ts';
+export {
+  ensureVercelProject,
+  fetchVercelCliToken,
+  makeVercelClient,
+  VERCEL_API_URL,
+  type VercelEnvironmentTarget,
+  type VercelGitNamespace,
+  type VercelProject,
+  type VercelTeam,
+  vercelOperations,
+} from './vercel/index.ts';
