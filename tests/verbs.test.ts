@@ -1,12 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import * as cloudflareApi from '../src/cloudflare/index.ts';
 import * as firecrackerApi from '../src/firecracker/index.ts';
 import * as flyApi from '../src/fly/index.ts';
 import * as rootApi from '../src/index.ts';
+import * as infisicalApi from '../src/infisical/index.ts';
 import * as lifecycleApi from '../src/lifecycle/index.ts';
+import * as planetscaleApi from '../src/planetscale/index.ts';
 import * as railwayApi from '../src/railway/index.ts';
 import * as renderApi from '../src/render/index.ts';
+import * as resendApi from '../src/resend/index.ts';
+import * as vercelApi from '../src/vercel/index.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -17,6 +22,11 @@ const ENTRYPOINTS = [
   { file: 'src/fly/index.ts', mod: flyApi },
   { file: 'src/firecracker/index.ts', mod: firecrackerApi },
   { file: 'src/lifecycle/index.ts', mod: lifecycleApi },
+  { file: 'src/vercel/index.ts', mod: vercelApi },
+  { file: 'src/planetscale/index.ts', mod: planetscaleApi },
+  { file: 'src/cloudflare/index.ts', mod: cloudflareApi },
+  { file: 'src/infisical/index.ts', mod: infisicalApi },
+  { file: 'src/resend/index.ts', mod: resendApi },
 ] as const;
 
 const parseExportedSymbols = (source: string): string[] => {

@@ -1,6 +1,7 @@
 # `@inixiative/infra`
 
-Hosting and infrastructure for Railway, Render, Fly.io Machines and Firecracker, built on
+Hosting and infrastructure for Railway, Render, Fly.io Machines and Firecracker, and the project
+setup APIs of Vercel, PlanetScale, Cloudflare Pages, Infisical and Resend, built on
 [`@inixiative/api-client`](https://github.com/inixiative/api-client): each provider's API as atomic
 operations, the services composed from them, and a pure lifecycle engine for wind-down, staggered
 wake and cost projection. MIT.
@@ -16,7 +17,11 @@ wake and cost projection. MIT.
   the same `(client, input, options?)`, and are never operations.
 - The **client** is api-client's `{ baseUrl, auth?, send? }`. `makeBearerClient({ baseUrl, token,
   send? })` builds one with bearer auth over an async token source the caller may cache; pass the
-  provider's base URL (`FLY_MACHINES_API_URL`, `RENDER_API_URL`, `RAILWAY_API_URL`). A Firecracker
+  provider's base URL (`FLY_MACHINES_API_URL`, `RENDER_API_URL`, `RAILWAY_API_URL`, `VERCEL_API_URL`,
+  `CLOUDFLARE_API_URL`, `INFISICAL_API_URL`, `RESEND_API_URL`). PlanetScale's client is
+  `makePlanetScaleClient(token, { serviceTokenId? })` for its `<id>:<token>` service tokens. Where the
+  only credential on a developer machine is a logged-in CLI, `fetchVercelCliToken`,
+  `fetchPlanetScaleCliToken` and `fetchInfisicalCliToken` are token sources. A Firecracker
   client is `{ baseUrl: FIRECRACKER_DEFAULT_BASE_URL, send: makeUnixSocketSend(socketPath) }`, or a
   plain HTTP base URL. Recording, metering and rate limiting
   are the caller's `send`.
@@ -71,7 +76,7 @@ const machine = await flyOperations['machines.read'](fly, {
 
 ## Naming & vocabulary
 
-Every exported symbol across the six entry points is listed in [docs/VERBS.md](docs/VERBS.md),
+Every exported symbol across every entry point is listed in [docs/VERBS.md](docs/VERBS.md),
 with every operation's key, and `tests/verbs.test.ts` holds the list to the code.
 
 - One named export per file, the file named after it; barrels and contract files are the exception.

@@ -1,7 +1,7 @@
 {
   "name": "@inixiative/infra",
-  "version": "0.3.0",
-  "description": "Infrastructure and hosting operations (Railway, Render, Fly.io Machines, Firecracker) on @inixiative/api-client, the services composed from them, and infrastructure resource lifecycle, wind-down, staggered wake and hosting cost projection.",
+  "version": "0.3.1",
+  "description": "Infrastructure and hosting operations (Railway, Render, Fly.io Machines, Firecracker; Vercel, PlanetScale, Cloudflare Pages, Infisical, Resend) on @inixiative/api-client, the services composed from them, and infrastructure resource lifecycle, wind-down, staggered wake and hosting cost projection.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -31,7 +31,12 @@
     "firecracker",
     "microvm",
     "lifecycle",
-    "inixiative"
+    "inixiative",
+    "vercel",
+    "planetscale",
+    "cloudflare",
+    "infisical",
+    "resend"
   ],
   "author": "Aron Greenspan",
   "license": "MIT",
@@ -72,6 +77,31 @@
       "types": "./dist/lifecycle/index.d.ts",
       "import": "./dist/lifecycle/index.js",
       "require": "./dist/lifecycle/index.cjs"
+    },
+    "./vercel": {
+      "types": "./dist/vercel/index.d.ts",
+      "import": "./dist/vercel/index.js",
+      "require": "./dist/vercel/index.cjs"
+    },
+    "./planetscale": {
+      "types": "./dist/planetscale/index.d.ts",
+      "import": "./dist/planetscale/index.js",
+      "require": "./dist/planetscale/index.cjs"
+    },
+    "./cloudflare": {
+      "types": "./dist/cloudflare/index.d.ts",
+      "import": "./dist/cloudflare/index.js",
+      "require": "./dist/cloudflare/index.cjs"
+    },
+    "./infisical": {
+      "types": "./dist/infisical/index.d.ts",
+      "import": "./dist/infisical/index.js",
+      "require": "./dist/infisical/index.cjs"
+    },
+    "./resend": {
+      "types": "./dist/resend/index.d.ts",
+      "import": "./dist/resend/index.js",
+      "require": "./dist/resend/index.cjs"
     }
   },
   "devDependencies": {

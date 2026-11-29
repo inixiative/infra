@@ -1,4 +1,12 @@
 export { archiveHostingServicesByProvider } from './archiveHostingServicesByProvider.ts';
+export {
+  CLOUDFLARE_API_URL,
+  type CloudflareAccount,
+  type CloudflarePagesEnvVars,
+  type CloudflarePagesProject,
+  cloudflareOperations,
+  ensureCloudflarePagesProject,
+} from './cloudflare/index.ts';
 export { ARCHIVE_DATABASE } from './core/archiveDatabase.ts';
 export { ARCHIVE_HOSTING_PROVIDERS } from './core/archiveHostingProviders.ts';
 export { ARCHIVE_IMAGE } from './core/archiveImage.ts';
@@ -49,6 +57,28 @@ export {
   flyInfrastructureResourceServices,
   flyOperations,
 } from './fly/index.ts';
+export {
+  ensureInfisicalFolder,
+  ensureInfisicalProject,
+  ensureInfisicalRailwayConnection,
+  ensureInfisicalRailwaySync,
+  ensureInfisicalSecretImport,
+  ensureInfisicalVercelConnection,
+  ensureInfisicalVercelSync,
+  fetchInfisicalCliToken,
+  INFISICAL_API_URL,
+  type InfisicalAppConnection,
+  type InfisicalEnvironment,
+  type InfisicalFolder,
+  type InfisicalOrganization,
+  type InfisicalProject,
+  type InfisicalRailwaySync,
+  type InfisicalSecretImport,
+  type InfisicalVercelSync,
+  infisicalOperations,
+  infisicalProjectSlug,
+  renameInfisicalEnvironment,
+} from './infisical/index.ts';
 export { infrastructureResourceServicesByProvider } from './infrastructureResourceServicesByProvider.ts';
 export {
   type DeferredWake,
@@ -76,6 +106,28 @@ export {
   type WarmRetentionMode,
   type WorkingHoursSchedule,
 } from './lifecycle/index.ts';
+export {
+  createPlanetScaleRoleWhenBranchReady,
+  ensurePlanetScaleBranch,
+  ensurePlanetScaleDatabase,
+  fetchPlanetScaleCliToken,
+  fetchPlanetScaleEnabledRegions,
+  makePlanetScaleClient,
+  PLANETSCALE_API_URL,
+  type PlanetScaleBranch,
+  type PlanetScaleDatabase,
+  type PlanetScaleOrganization,
+  type PlanetScalePassword,
+  type PlanetScaleReadyWaitOptions,
+  type PlanetScaleRegion,
+  type PlanetScaleRole,
+  type PlanetScaleServiceToken,
+  planetscaleOperations,
+  planetscalePagination,
+  planetscaleRoleConnectionUrl,
+  renamePlanetScaleBranch,
+  waitForPlanetScaleBranchReady,
+} from './planetscale/index.ts';
 export {
   connectRailwayServiceToGitHub,
   ensureRailwayBucket,
@@ -111,3 +163,19 @@ export {
   renderOperations,
   renderPlanForMemoryMb,
 } from './render/index.ts';
+export {
+  ensureResendDomain,
+  RESEND_API_URL,
+  type ResendDomain,
+  resendOperations,
+} from './resend/index.ts';
+export {
+  ensureVercelProject,
+  fetchVercelCliToken,
+  VERCEL_API_URL,
+  type VercelEnvironmentTarget,
+  type VercelGitNamespace,
+  type VercelProject,
+  type VercelTeam,
+  vercelOperations,
+} from './vercel/index.ts';
