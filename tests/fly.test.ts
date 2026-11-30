@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { ApiError } from '@inixiative/api-client';
 import {
+  ensureFlyApp,
   FLY_SUSPEND_MAX_MEMORY_MB,
   flyInfrastructureResourceServices as fly,
   flyOperations,
@@ -31,10 +32,20 @@ type MachineRecord = {
   events: { type: string; status: string; timestamp: number }[];
 };
 
+type AppRecord = {
+  id: string;
+  name: string;
+  orgSlug: string;
+  network?: string;
+  status: string;
+};
+
 const state = {
+  apps: new Map<string, AppRecord>(),
   machines: new Map<string, MachineRecord>(),
   requests: [] as { method: string; path: string; query: string; body?: unknown }[],
   nextErrorStatus: undefined as number | undefined,
+  raceNextAppCreate: false,
   waitTimesOut: false,
   accepts: [] as (string | null)[],
 };
@@ -62,7 +73,99 @@ const flyApi = async (request: Request): Promise<Response> => {
   state.requests.push({ method: request.method, path, query: url.search, body });
 
   const [, apps, appName, machinesSegment, machineId, action] = path.split('/');
-  if (apps !== 'apps' || machinesSegment !== 'machines') {
+  if (apps !== 'apps') {
+    return Response.json({ error: 'not found' }, { status: 404 });
+  }
+
+  // App-level endpoints: GET /v1/apps, POST /v1/apps, GET /v1/apps/:appName, DELETE /v1/apps/:appName
+  if (!appName) {
+    if (request.method === 'GET') {
+      const orgSlug = url.searchParams.get('org_slug');
+      const matched = [...state.apps.values()]
+        .filter((app) => !orgSlug || app.orgSlug === orgSlug)
+        .map((app) => ({
+          id: app.id,
+          name: app.name,
+          network: app.network ?? 'default',
+          status: app.status,
+          machine_count: [...state.machines.values()].filter((m) => m.appName === app.name).length,
+          volume_count: 0,
+          organization: { name: app.orgSlug, slug: app.orgSlug },
+        }));
+      return Response.json({ total_apps: matched.length, apps: matched });
+    }
+    if (request.method === 'POST') {
+      const input = body as {
+        name: string;
+        org_slug: string;
+        network?: string;
+        enable_subdomains?: boolean;
+      };
+      if (state.raceNextAppCreate) {
+        state.raceNextAppCreate = false;
+        state.apps.set(input.name, {
+          id: `app-${++idCounter}`,
+          name: input.name,
+          orgSlug: input.org_slug,
+          network: input.network ?? 'default',
+          status: 'pending',
+        });
+        return Response.json({ error: 'App name already taken' }, { status: 422 });
+      }
+      if (state.apps.has(input.name)) {
+        return Response.json({ error: 'App name already taken' }, { status: 422 });
+      }
+      const created: AppRecord = {
+        id: `app-${++idCounter}`,
+        name: input.name,
+        orgSlug: input.org_slug,
+        network: input.network ?? 'default',
+        status: 'pending',
+      };
+      state.apps.set(input.name, created);
+      return Response.json(
+        {
+          id: created.id,
+          name: created.name,
+          network: created.network,
+          status: created.status,
+          machine_count: 0,
+          volume_count: 0,
+          organization: { name: created.orgSlug, slug: created.orgSlug },
+        },
+        { status: 201 },
+      );
+    }
+    return Response.json({ error: 'method not allowed' }, { status: 405 });
+  }
+
+  if (!machinesSegment) {
+    const existingApp = state.apps.get(appName);
+    if (request.method === 'GET') {
+      if (!existingApp) return Response.json({ error: 'app not found' }, { status: 404 });
+      return Response.json({
+        id: existingApp.id,
+        name: existingApp.name,
+        network: existingApp.network ?? 'default',
+        status: existingApp.status,
+        machine_count: [...state.machines.values()].filter((m) => m.appName === existingApp.name)
+          .length,
+        volume_count: 0,
+        organization: { name: existingApp.orgSlug, slug: existingApp.orgSlug },
+      });
+    }
+    if (request.method === 'DELETE') {
+      if (!existingApp) return Response.json({ error: 'app not found' }, { status: 404 });
+      state.apps.delete(appName);
+      for (const [id, m] of state.machines) {
+        if (m.appName === appName) state.machines.delete(id);
+      }
+      return new Response(null, { status: 202 });
+    }
+    return Response.json({ error: 'not found' }, { status: 404 });
+  }
+
+  if (machinesSegment !== 'machines') {
     return Response.json({ error: 'not found' }, { status: 404 });
   }
 
@@ -131,9 +234,11 @@ const client = makeBearerClient({ token: async () => FAKE_TOKEN, baseUrl, send: 
 
 describe('flyInfrastructureResourceServices', () => {
   beforeEach(() => {
+    state.apps.clear();
     state.machines.clear();
     state.requests.length = 0;
     state.nextErrorStatus = undefined;
+    state.raceNextAppCreate = false;
     state.waitTimesOut = false;
     state.accepts.length = 0;
   });
@@ -328,8 +433,107 @@ describe('flyInfrastructureResourceServices', () => {
     });
   });
 
+  it('creates, lists, ensures idempotently with isolated 6PN networks, rejects conflicts, recovers races, and destroys Fly apps', async () => {
+    expect(await flyOperations['apps.read'](client, { appName: 'inix-c-prod-abc123' })).toBeNull();
+
+    const ensured = await ensureFlyApp(client, {
+      appName: 'inix-c-prod-abc123',
+      orgSlug: 'inixiative',
+      network: 'inix-p-prod-abc123',
+      enableSubdomains: true,
+    });
+    expect(ensured).toMatchObject({
+      name: 'inix-c-prod-abc123',
+      network: 'inix-p-prod-abc123',
+      machineCount: 0,
+      organization: { slug: 'inixiative' },
+    });
+    const createReq = state.requests.find((r) => r.method === 'POST' && r.path === '/apps');
+    expect(createReq?.query).toBe('?wait=true');
+    expect(createReq?.body).toEqual({
+      name: 'inix-c-prod-abc123',
+      org_slug: 'inixiative',
+      network: 'inix-p-prod-abc123',
+      enable_subdomains: true,
+    });
+
+    // Idempotent second call hits apps.read only, never re-creates.
+    state.requests.length = 0;
+    const again = await ensureFlyApp(client, {
+      appName: 'inix-c-prod-abc123',
+      orgSlug: 'inixiative',
+      network: 'inix-p-prod-abc123',
+    });
+    expect(again.id).toBe(ensured.id);
+    expect(state.requests.map((r) => `${r.method} ${r.path}`)).toEqual([
+      'GET /apps/inix-c-prod-abc123',
+    ]);
+
+    // Network mismatch fails closed with conflict.
+    await expect(
+      ensureFlyApp(client, {
+        appName: 'inix-c-prod-abc123',
+        orgSlug: 'inixiative',
+        network: 'different-net',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict', detail: 'network' });
+
+    // Org mismatch fails closed with conflict.
+    await expect(
+      ensureFlyApp(client, {
+        appName: 'inix-c-prod-abc123',
+        orgSlug: 'other-org',
+        network: 'inix-p-prod-abc123',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict', detail: 'orgSlug' });
+
+    // Missing organization or network in response fails closed with explicit conflict detail.
+    const sparseClient = makeBearerClient({
+      token: async () => FAKE_TOKEN,
+      baseUrl,
+      send: async () => Response.json({ id: 'app-sparse', name: 'sparse-app' }),
+    });
+    await expect(
+      ensureFlyApp(sparseClient, {
+        appName: 'sparse-app',
+        orgSlug: 'inixiative',
+        network: 'inix-p-prod-sparse',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict', detail: 'orgSlug, network' });
+
+    // Concurrent creation race (422 after read miss) recovers by re-reading and validating.
+    state.raceNextAppCreate = true;
+    const raced = await ensureFlyApp(client, {
+      appName: 'inix-c-prod-raced',
+      orgSlug: 'inixiative',
+      network: 'inix-p-prod-raced',
+    });
+    expect(raced.name).toBe('inix-c-prod-raced');
+    expect(raced.network).toBe('inix-p-prod-raced');
+
+    // Listing filters by org_slug.
+    const listed = await flyOperations['apps.list'](client, { orgSlug: 'inixiative' });
+    expect(listed.map((a) => a.name).sort()).toEqual(['inix-c-prod-abc123', 'inix-c-prod-raced']);
+
+    // Destroy with force sends ?force=true and removes the app.
+    await flyOperations['apps.destroy'](client, { appName: 'inix-c-prod-abc123', force: true });
+    expect(
+      state.requests.some(
+        (r) =>
+          r.method === 'DELETE' &&
+          r.path === '/apps/inix-c-prod-abc123' &&
+          r.query === '?force=true',
+      ),
+    ).toBe(true);
+    expect(await flyOperations['apps.read'](client, { appName: 'inix-c-prod-abc123' })).toBeNull();
+  });
+
   it('keys every Fly operation by its own catalog key and sends each to its Machines path', async () => {
     expect(Object.keys(flyOperations).sort()).toEqual([
+      'apps.create',
+      'apps.destroy',
+      'apps.list',
+      'apps.read',
       'machines.create',
       'machines.destroy',
       'machines.list',
@@ -338,6 +542,7 @@ describe('flyInfrastructureResourceServices', () => {
       'machines.suspend',
       'machines.wait',
     ]);
+    expect(flyOperations['apps.create'].definition.timeoutMs).toBe(30_000);
     expect(flyOperations['machines.create'].definition.timeoutMs).toBe(30_000);
     expect(flyOperations['machines.read'].definition).not.toHaveProperty('timeoutMs');
     for (const [key, operation] of Object.entries(flyOperations)) {
