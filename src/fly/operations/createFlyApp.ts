@@ -2,13 +2,14 @@ import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { acceptJson } from '../../core/acceptJson.ts';
 import { slowRequestTimeoutMs } from '../../core/slowRequestTimeoutMs.ts';
+import { flyAppSchema } from '../flyAppSchema.ts';
 import { readFlyError } from '../readFlyError.ts';
 
 export const createFlyApp = makeApiOperation({
   key: 'apps.create',
   idempotent: false,
   timeoutMs: slowRequestTimeoutMs,
-  response: 'empty',
+  response: 'json',
   readError: readFlyError,
   input: z.object({
     appName: z.string().min(1),
@@ -20,12 +21,13 @@ export const createFlyApp = makeApiOperation({
     path: 'apps',
     headers: acceptJson,
     method: 'POST',
+    query: { wait: 'true' },
     body: {
-      app_name: appName,
+      name: appName,
       org_slug: orgSlug,
       ...(network !== undefined ? { network } : {}),
       ...(enableSubdomains !== undefined ? { enable_subdomains: enableSubdomains } : {}),
     },
   }),
-  parse: () => undefined,
+  parse: ({ body }) => flyAppSchema.parse(body),
 });

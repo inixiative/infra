@@ -95,29 +95,46 @@ const flyApi = async (request: Request): Promise<Response> => {
       return Response.json({ total_apps: matched.length, apps: matched });
     }
     if (request.method === 'POST') {
-      const input = body as { app_name: string; org_slug: string; network?: string };
+      const input = body as {
+        name: string;
+        org_slug: string;
+        network?: string;
+        enable_subdomains?: boolean;
+      };
       if (state.raceNextAppCreate) {
         state.raceNextAppCreate = false;
-        state.apps.set(input.app_name, {
+        state.apps.set(input.name, {
           id: `app-${++idCounter}`,
-          name: input.app_name,
+          name: input.name,
           orgSlug: input.org_slug,
           network: input.network ?? 'default',
           status: 'pending',
         });
         return Response.json({ error: 'App name already taken' }, { status: 422 });
       }
-      if (state.apps.has(input.app_name)) {
+      if (state.apps.has(input.name)) {
         return Response.json({ error: 'App name already taken' }, { status: 422 });
       }
-      state.apps.set(input.app_name, {
+      const created: AppRecord = {
         id: `app-${++idCounter}`,
-        name: input.app_name,
+        name: input.name,
         orgSlug: input.org_slug,
         network: input.network ?? 'default',
         status: 'pending',
-      });
-      return new Response(null, { status: 201 });
+      };
+      state.apps.set(input.name, created);
+      return Response.json(
+        {
+          id: created.id,
+          name: created.name,
+          network: created.network,
+          status: created.status,
+          machine_count: 0,
+          volume_count: 0,
+          organization: { name: created.orgSlug, slug: created.orgSlug },
+        },
+        { status: 201 },
+      );
     }
     return Response.json({ error: 'method not allowed' }, { status: 405 });
   }
@@ -423,6 +440,7 @@ describe('flyInfrastructureResourceServices', () => {
       appName: 'inix-c-prod-abc123',
       orgSlug: 'inixiative',
       network: 'inix-p-prod-abc123',
+      enableSubdomains: true,
     });
     expect(ensured).toMatchObject({
       name: 'inix-c-prod-abc123',
@@ -431,10 +449,12 @@ describe('flyInfrastructureResourceServices', () => {
       organization: { slug: 'inixiative' },
     });
     const createReq = state.requests.find((r) => r.method === 'POST' && r.path === '/apps');
+    expect(createReq?.query).toBe('?wait=true');
     expect(createReq?.body).toEqual({
-      app_name: 'inix-c-prod-abc123',
+      name: 'inix-c-prod-abc123',
       org_slug: 'inixiative',
       network: 'inix-p-prod-abc123',
+      enable_subdomains: true,
     });
 
     // Idempotent second call hits apps.read only, never re-creates.
@@ -466,6 +486,20 @@ describe('flyInfrastructureResourceServices', () => {
         network: 'inix-p-prod-abc123',
       }),
     ).rejects.toMatchObject({ code: 'conflict', detail: 'orgSlug' });
+
+    // Missing organization or network in response fails closed with explicit conflict detail.
+    const sparseClient = makeBearerClient({
+      token: async () => FAKE_TOKEN,
+      baseUrl,
+      send: async () => Response.json({ id: 'app-sparse', name: 'sparse-app' }),
+    });
+    await expect(
+      ensureFlyApp(sparseClient, {
+        appName: 'sparse-app',
+        orgSlug: 'inixiative',
+        network: 'inix-p-prod-sparse',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict', detail: 'orgSlug, network' });
 
     // Concurrent creation race (422 after read miss) recovers by re-reading and validating.
     state.raceNextAppCreate = true;
