@@ -35,7 +35,7 @@ redacts any credential the auth strategy added.
 A body that is not JSON, or a GraphQL answer with no `data`, is `provider_invalid_response`, and it
 is terminal: api-client reads it before any operation runs.
 
-`machines.create` (Fly), `services.create` (Render), `projects.create`, `environments.create`,
+`apps.create` and `machines.create` (Fly), `services.create` (Render), `projects.create`, `environments.create`,
 `services.create`, `serviceInstances.deploy` and `templates.deploy` (Railway), and `snapshots.create` and `snapshots.load` (Firecracker)
 declare a 30-second `timeoutMs` on their definitions; a call's own `timeoutMs` still wins. Every
 other operation has api-client's 15-second default.
@@ -193,8 +193,16 @@ Services and constants: `RENDER_API_URL`, `RENDER_REGION`, `RENDER_DATABASE_PLAN
 
 REST over `FLY_MACHINES_API_URL`.
 
+| Verb | Name | What it does |
+| --- | --- | --- |
+| ensure | `ensureFlyApp` | Read an app by name (`apps.read`); create it with `orgSlug` and optional custom 6PN `network` when missing, recover concurrent 409/422 creation races, and refuse (`ApiError('conflict')`) an existing app whose org or network differs. |
+
 | Key | Request | What it does |
 | --- | --- | --- |
+| `apps.list` | `GET apps?org_slug=:orgSlug` | An organization's Fly Apps. |
+| `apps.read` | `GET apps/:appName` | A Fly App (`null` when missing). |
+| `apps.create` | `POST apps` | Create a Fly App in an organization, optionally on an isolated custom 6PN `network`. |
+| `apps.destroy` | `DELETE apps/:appName` | Destroy a Fly App, with `force` if asked. |
 | `machines.list` | `GET apps/:appName/machines` | An app's Machines. |
 | `machines.read` | `GET apps/:appName/machines/:machineId` | A Machine with its config and event timeline. |
 | `machines.create` | `POST apps/:appName/machines` | Create a Machine from its config (guest, mounts, services, checks, metadata). |
@@ -412,7 +420,7 @@ Constants and registries: `RESEND_API_URL`, `resendOperations`.
 `ArchiveDeploymentIds`, `ArchiveDeployment`, `HostingWorkspace`, `ImageDeployStatus`,
 `ArchiveHostingServices`, `RailwayNamedResource`, `RailwayProjectSummary`,
 `RailwayServiceInstanceInfo`, `RailwayBucketCredentials`,
-`RenderPlanId`, `RenderPlanTier`, `InfrastructureResourceLifecycleState`,
+`RenderPlanId`, `RenderPlanTier`, `FlyApp`, `InfrastructureResourceLifecycleState`,
 `InfrastructureResourceClass`, `WarmRetentionMode`, `WorkingHoursSchedule`,
 `InfrastructureResourceIdleAction`, `InfrastructureResourceLifecyclePolicy`,
 `InfrastructureResourceLifecyclePolicyOptions`, `InfrastructureResourceLifecycleSnapshot`,

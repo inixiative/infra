@@ -54,8 +54,10 @@ export {
   firecrackerOperations,
 } from './firecracker/index.ts';
 export {
+  ensureFlyApp,
   FLY_MACHINES_API_URL,
   FLY_SUSPEND_MAX_MEMORY_MB,
+  type FlyApp,
   flyInfrastructureResourceServices,
   flyOperations,
 } from './fly/index.ts';
