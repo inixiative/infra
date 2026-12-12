@@ -55,6 +55,7 @@ export {
 } from './firecracker/index.ts';
 export {
   ensureFlyApp,
+  ensureFlyVolume,
   FLY_MACHINES_API_URL,
   FLY_SUSPEND_MAX_MEMORY_MB,
   type FlyApp,

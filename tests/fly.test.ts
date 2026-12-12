@@ -541,6 +541,8 @@ describe('flyInfrastructureResourceServices', () => {
       'machines.start',
       'machines.suspend',
       'machines.wait',
+      'volumes.create',
+      'volumes.list',
     ]);
     expect(flyOperations['apps.create'].definition.timeoutMs).toBe(30_000);
     expect(flyOperations['machines.create'].definition.timeoutMs).toBe(30_000);

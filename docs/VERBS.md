@@ -195,6 +195,7 @@ REST over `FLY_MACHINES_API_URL`.
 
 | Verb | Name | What it does |
 | --- | --- | --- |
+| ensure | `ensureFlyVolume` | Under the caller’s app lock, reuse one matching detached encrypted volume or create it. Reject ambiguity and incompatible storage. |
 | ensure | `ensureFlyApp` | Read an app by name (`apps.read`); create it with `orgSlug` and optional custom 6PN `network` when missing, recover concurrent 409/422 creation races, and refuse (`ApiError('conflict')`) an existing app whose org or network differs. |
 
 | Key | Request | What it does |
@@ -203,6 +204,8 @@ REST over `FLY_MACHINES_API_URL`.
 | `apps.read` | `GET apps/:appName` | A Fly App (`null` when missing). |
 | `apps.create` | `POST apps` | Create a Fly App in an organization, optionally on an isolated custom 6PN `network`. |
 | `apps.destroy` | `DELETE apps/:appName` | Destroy a Fly App, with `force` if asked. |
+| `volumes.list` | `GET apps/:appName/volumes` | List volumes in one app. |
+| `volumes.create` | `POST apps/:appName/volumes` | Create an encrypted data volume. |
 | `machines.list` | `GET apps/:appName/machines` | An app's Machines. |
 | `machines.read` | `GET apps/:appName/machines/:machineId` | A Machine with its config and event timeline. |
 | `machines.create` | `POST apps/:appName/machines` | Create a Machine from its config (guest, mounts, services, checks, metadata). |
