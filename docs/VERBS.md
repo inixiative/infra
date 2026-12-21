@@ -3,10 +3,10 @@
 Every operation `@inixiative/infra` performs has one verb, one public name per resource it acts on,
 and one implementation. `tests/verbs.test.ts` enforces that every exported symbol across every
 entry point (`src/index.ts` and one per provider folder plus `src/lifecycle/index.ts`) is documented here, no stale symbols remain
-in this file, no public export uses the banned `get*` prefix (`R-2026-11-17-07`), and every file
+in this file, no public export uses the banned `get*` prefix, and every file
 outside `lifecycle/` holds one named export.
 
-The call shape is `@inixiative/api-client`'s (`R-2026-11-29-02`): an **operation** is one request,
+The call shape is `@inixiative/api-client`'s: an **operation** is one request,
 called `(client, input, options?)`; a **service** is a function that runs several operations in
 order, with the same `(client, input, options?)` shape. Operations are reached through each
 provider's `<provider>Operations`, keyed by their catalog key. Services are never operations, never
@@ -18,12 +18,12 @@ granted and never registered as one. A failed call throws `ApiError` from `@inix
 | --- | --- | --- |
 | `provider_unreachable` | The provider could not be reached, timed out or redirected | Yes |
 | `provider_rate_limited`, `retryAfterMs` when given | The provider throttled the call | Yes, after `retryAfterMs` |
-| `provider_temporarily_unavailable` | The provider answered that it cannot do it yet: a Railway internal or unexplained GraphQL error, a Railway mutation that answered `false`, Railway bucket credentials not made yet, a Fly `wait` that ran out of time (`providerStatus` 408) | Yes |
+| `provider_temporarily_unavailable` | The provider answered that it cannot do it yet: a Railway internal or unexplained GraphQL error, a Railway mutation that answered `false`, Railway bucket credentials not made yet, or a Fly `wait`, Railway workflow wait, or PlanetScale branch-ready wait that ran out of time (`providerStatus` 408) | Yes |
 | `provider_failed`, `providerStatus` 500–599 | The provider failed (HTTP 5xx) | Yes |
 | `provider_failed`, `providerStatus` 400–499; 401, 403 and 404 have their own codes | The provider refused the call (any other 4xx) | No |
 | its mapped code (`railwayGraphqlErrorCode`), `providerStatus` null | A Railway GraphQL error with no HTTP failure | Only for `provider_rate_limited` |
 | `provider_deploy_failed`, the provider's status in `detail` (`CRASHED`, `build_failed`, …) | A deploy the provider reports as failed | No |
-| `provider_invalid_response`, `provider_empty_response` | The answer was not JSON, had no body, or had no GraphQL `data` | Yes (as before 0.3) |
+| `provider_invalid_response`, `provider_empty_response` | The answer was not JSON, had no body, or had no GraphQL `data` | Yes |
 | `invalid_request` | Infra refused the input before any request | No |
 
 `isRetryableInfraError(error)` answers this table: a failure is retryable when its code is
@@ -32,11 +32,9 @@ granted and never registered as one. A failed call throws `ApiError` from `@inix
 `providerStatus` of 500 or more. Callers use it rather than restating the table. A failed Fly or Render answer keeps the provider's own error message in `detail`; api-client
 redacts any credential the auth strategy added.
 
-A body that is not JSON, or a GraphQL answer with no `data`, is `provider_invalid_response`, and it
-is terminal: api-client reads it before any operation runs.
-
-`apps.create` and `machines.create` (Fly), `services.create` (Render), `projects.create`, `environments.create`,
-`services.create`, `serviceInstances.deploy` and `templates.deploy` (Railway), and `snapshots.create` and `snapshots.load` (Firecracker)
+`apps.create`, `machines.create` and `volumes.create` (Fly), `services.create` (Render), `projects.create`, `environments.create`,
+`services.create`, `serviceInstances.deploy` and `templates.deploy` (Railway), `snapshots.create` and `snapshots.load` (Firecracker),
+`deployments.create` (Vercel), and `databases.create` and `branches.create` (PlanetScale)
 declare a 30-second `timeoutMs` on their definitions; a call's own `timeoutMs` still wins. Every
 other operation has api-client's 15-second default.
 
@@ -250,11 +248,11 @@ Pure functions with no I/O. Bad input throws `RangeError`.
 
 Constants: `INFRASTRUCTURE_RESOURCE_LIFECYCLE_STATES`, `INFRASTRUCTURE_RESOURCE_CLASSES`, `HOSTING_PRICING_RATES`.
 
-Two state lists, not one: `InfrastructureResourceLifecycleState` is where Kingdom holds a resource in its own lifecycle (the same eleven values as Kingdom's `InfrastructureResourceState` column); `InfrastructureResourceRuntimeState` is what a provider reports the resource doing right now, normalized from its raw `providerState`.
+Two state lists, not one: `InfrastructureResourceLifecycleState` tracks where a host or orchestrator holds a resource in its own lifecycle (eleven states from `provisioning` through `destroyed`, `failed`, and `orphaned`); `InfrastructureResourceRuntimeState` is what a provider reports the resource doing right now, normalized from its raw `providerState`.
 
 ## Vercel, PlanetScale, Cloudflare, Infisical and Resend (`src/vercel/`, `src/planetscale/`, `src/cloudflare/`, `src/infisical/`, `src/resend/`)
 
-These five providers are built on `@inixiative/api-client` operations (R-2026-11-29-02). Each HTTP call
+These five providers are built on `@inixiative/api-client` operations. Each HTTP call
 is one operation, made with `makeApiOperation`, called `(client, input, options?)`, and filed by its
 key in the provider's `<provider>Operations` registry (`defineApiOperations`). A function that runs
 several of one provider's operations in order is a service (`src/<provider>/services/`); services are
@@ -429,7 +427,7 @@ Constants and registries: `RESEND_API_URL`, `resendOperations`.
 `InfrastructureResourceLifecyclePolicyOptions`, `InfrastructureResourceLifecycleSnapshot`,
 `InfrastructureResourceLifecycleAction`, `InfrastructureResourceLifecycleDecision`,
 `StaggeredWakeRequest`, `StaggeredWakeOptions`, `DeferredWakeReason`, `DeferredWake`,
-`StaggeredWakePlan`, `HostingCostProjectionInput`, `HostingCostProjection`.
+`StaggeredWakePlan`, `HostingCostProjectionInput`, `HostingCostProjection`,
 `ReadyWaitOptions`, `VercelTeam`, `VercelProject`, `VercelDeployment`, `VercelGitNamespace`,
 `VercelEnvironmentTarget`, `PlanetScaleOrganization`, `PlanetScaleRegion`, `PlanetScaleDatabase`,
 `PlanetScaleBranch`, `PlanetScalePassword`, `PlanetScaleRole`, `PlanetScaleServiceToken`,
