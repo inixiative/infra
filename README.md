@@ -321,7 +321,7 @@ isRetryableInfraError(new ApiError('invalid_request', 400)); // false
 await Promise.reject(new ApiError('provider_not_found', 404)).catch(ignoreNotFound); // undefined
 ```
 
-`isRetryableInfraError` returns `true` for `provider_unreachable`, `provider_rate_limited`, `provider_temporarily_unavailable` (including Fly/Railway/PlanetScale wait timeouts with `providerStatus: 408`), `provider_invalid_response`, `provider_empty_response`, and `provider_failed` with `providerStatus >= 500`. Provider-specific branching codes stay terminal: `provider_deploy_failed`, `conflict`, `cli_not_installed`, `vercel_custom_environment_limit`, `github_not_installed`, and `github_login_connection_required`. See the full retry table in [docs/VERBS.md](./docs/VERBS.md#telling-a-retryable-failure-from-a-terminal-one).
+`isRetryableInfraError` returns `true` for `provider_unreachable`, `provider_timeout`, `provider_rate_limited`, `provider_temporarily_unavailable` (including Fly/Railway/PlanetScale wait timeouts with `providerStatus: 408`), `provider_invalid_response`, `provider_empty_response`, and `provider_failed` with `providerStatus >= 500`. Provider-specific branching codes stay terminal: `provider_deploy_failed`, `conflict`, `cli_not_installed`, `vercel_custom_environment_limit`, `github_not_installed`, and `github_login_connection_required`. See the full retry table in [docs/VERBS.md](./docs/VERBS.md#telling-a-retryable-failure-from-a-terminal-one).
 
 ## Composing a shared transport
 

@@ -2,6 +2,7 @@ import { ApiError } from '@inixiative/api-client';
 
 const retryableCodes = [
   'provider_unreachable',
+  'provider_timeout',
   'provider_rate_limited',
   'provider_temporarily_unavailable',
   'provider_invalid_response',

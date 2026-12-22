@@ -6,6 +6,7 @@ describe('isRetryableInfraError', () => {
   it('retries what the provider may answer differently next time', () => {
     for (const code of [
       'provider_unreachable',
+      'provider_timeout',
       'provider_rate_limited',
       'provider_temporarily_unavailable',
       'provider_invalid_response',

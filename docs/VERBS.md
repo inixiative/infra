@@ -16,7 +16,8 @@ granted and never registered as one. A failed call throws `ApiError` from `@inix
 
 | `ApiError` | What failed | Retry? |
 | --- | --- | --- |
-| `provider_unreachable` | The provider could not be reached, timed out or redirected | Yes |
+| `provider_unreachable` | The provider could not be reached or redirected | Yes |
+| `provider_timeout` | The request deadline passed before a whole answer arrived | Yes |
 | `provider_rate_limited`, `retryAfterMs` when given | The provider throttled the call | Yes, after `retryAfterMs` |
 | `provider_temporarily_unavailable` | The provider answered that it cannot do it yet: a Railway internal or unexplained GraphQL error, a Railway mutation that answered `false`, Railway bucket credentials not made yet, or a Fly `wait`, Railway workflow wait, or PlanetScale branch-ready wait that ran out of time (`providerStatus` 408) | Yes |
 | `provider_failed`, `providerStatus` 500–599 | The provider failed (HTTP 5xx) | Yes |
@@ -27,7 +28,7 @@ granted and never registered as one. A failed call throws `ApiError` from `@inix
 | `invalid_request` | Infra refused the input before any request | No |
 
 `isRetryableInfraError(error)` answers this table: a failure is retryable when its code is
-`provider_unreachable`, `provider_rate_limited`, `provider_temporarily_unavailable`,
+`provider_unreachable`, `provider_timeout`, `provider_rate_limited`, `provider_temporarily_unavailable`,
 `provider_invalid_response` or `provider_empty_response`, or it is `provider_failed` with a
 `providerStatus` of 500 or more. Callers use it rather than restating the table. A failed Fly or Render answer keeps the provider's own error message in `detail`; api-client
 redacts any credential the auth strategy added.
