@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { ApiError } from '@inixiative/api-client';
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import {
-  archiveTokenOrThrow,
+  archiveToken,
   ignoreNotFound,
   infraProviderDescriptor,
   isArchiveHostingProvider,
@@ -127,8 +127,8 @@ describe('core', () => {
 
   it('refuses an archive deployment without its server token', () => {
     const deployment = { workspaceId: 'w', name: 'n', imageVersion: '1', ids: {} };
-    expect(() => archiveTokenOrThrow(deployment)).toThrow(ApiError);
-    expect(archiveTokenOrThrow({ ...deployment, archiveToken: 'token' })).toBe('token');
+    expect(() => archiveToken(deployment)).toThrow(ApiError);
+    expect(archiveToken({ ...deployment, archiveToken: 'token' })).toBe('token');
   });
 
   it('exposes accurate provider capability guards and descriptors', () => {

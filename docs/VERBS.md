@@ -46,7 +46,7 @@ other operation has api-client's 15-second default.
 | make | `makeBearerClient` | Make an api-client client from `{ baseUrl, token, send? }` with bearer auth over an async token source: the client for Fly (`FLY_MACHINES_API_URL`), Render (`RENDER_API_URL`) and Railway (`RAILWAY_API_URL`). |
 | make | `makeUnixSocketSend` | Make an api-client `send` that carries each request over a local Unix domain socket through `node:http`, ending at the request's deadline or its own (`timeoutMs`, 30 seconds by default), and refusing a redirect the way `fetch` does. |
 | filter | `ignoreNotFound` | Swallow `ApiError('provider_not_found')` and rethrow any other error, for deletes that may find nothing. |
-| read | `archiveTokenOrThrow` | Read the Archive server token from an `ArchiveDeployment`; throw `ApiError('invalid_request')` when it is absent. |
+| read | `archiveToken` | Read the Archive server token from an `ArchiveDeployment`; throw `ApiError('invalid_request')` when it is absent. |
 | narrow | `isInfraProvider` | Whether a string is a known `InfraProviderId`. |
 | narrow | `isImplementedInfraProvider` | Whether a string is a provider with infrastructure resource services. |
 | narrow | `isArchiveHostingProvider` | Whether a string is a provider with archive hosting services. |
