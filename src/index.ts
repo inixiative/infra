@@ -11,7 +11,7 @@ export { ARCHIVE_DATABASE } from './core/archiveDatabase.ts';
 export { ARCHIVE_HOSTING_PROVIDERS } from './core/archiveHostingProviders.ts';
 export { ARCHIVE_IMAGE } from './core/archiveImage.ts';
 export { ARCHIVE_PORT } from './core/archivePort.ts';
-export { archiveTokenOrThrow } from './core/archiveTokenOrThrow.ts';
+export { archiveToken } from './core/archiveToken.ts';
 export type {
   ArchiveDeployment,
   ArchiveDeploymentIds,

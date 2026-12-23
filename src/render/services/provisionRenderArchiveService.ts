@@ -2,7 +2,7 @@ import { type ApiClient, ApiError } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { ARCHIVE_IMAGE } from '../../core/archiveImage.ts';
 import { ARCHIVE_PORT } from '../../core/archivePort.ts';
-import { archiveTokenOrThrow } from '../../core/archiveTokenOrThrow.ts';
+import { archiveToken } from '../../core/archiveToken.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
 import { createRenderService } from '../operations/createRenderService.ts';
 import { fetchRenderPostgresConnectionInfo } from '../operations/fetchRenderPostgresConnectionInfo.ts';
@@ -17,7 +17,7 @@ const createArchiveService = async (
   options?: ApiOperationOptions,
 ) => {
   const postgresId = deployment.ids.databaseId ?? '';
-  const archiveToken = archiveTokenOrThrow(deployment);
+  const archiveServerToken = archiveToken(deployment);
   const { internalConnectionString } = await fetchRenderPostgresConnectionInfo(
     client,
     { postgresId },
@@ -34,7 +34,7 @@ const createArchiveService = async (
         imagePath: `${ARCHIVE_IMAGE}:${deployment.imageVersion}`,
       },
       envVars: [
-        { key: 'ARCHIVE_SERVER_TOKEN', value: archiveToken },
+        { key: 'ARCHIVE_SERVER_TOKEN', value: archiveServerToken },
         { key: 'PORT', value: String(ARCHIVE_PORT) },
         { key: 'DATABASE_URL', value: internalConnectionString },
       ],

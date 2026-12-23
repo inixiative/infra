@@ -3,7 +3,7 @@ import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { ARCHIVE_DATABASE } from '../../core/archiveDatabase.ts';
 import { ARCHIVE_IMAGE } from '../../core/archiveImage.ts';
 import { ARCHIVE_PORT } from '../../core/archivePort.ts';
-import { archiveTokenOrThrow } from '../../core/archiveTokenOrThrow.ts';
+import { archiveToken } from '../../core/archiveToken.ts';
 import type { ArchiveDeployment, ArchiveDeploymentIds } from '../../core/contracts.ts';
 import { deployRailwayServiceInstance } from '../operations/deployRailwayServiceInstance.ts';
 import { fetchRailwayServiceInstance } from '../operations/fetchRailwayServiceInstance.ts';
@@ -38,7 +38,7 @@ export const provisionRailwayArchiveService = async (
       environmentId,
       serviceId,
       variables: {
-        ARCHIVE_SERVER_TOKEN: archiveTokenOrThrow(deployment),
+        ARCHIVE_SERVER_TOKEN: archiveToken(deployment),
         PORT: String(ARCHIVE_PORT),
         DATABASE_URL: databaseUrl,
       },
