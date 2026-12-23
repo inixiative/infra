@@ -198,7 +198,7 @@ const connectionUrl = planetscaleRoleConnectionUrl(role);
 
 ### Lifecycle evaluation
 
-Five built-in `InfrastructureResourceClass` profiles supply defaults through `defaultInfrastructureResourceLifecyclePolicy`: `warm-interactive` (8 min suspend / 3 h stop, 24 h max lifetime), `warm-pool` (5 min idle by default, or 60 min when `warmRetentionMode: 'extended'` is passed to `defaultInfrastructureResourceLifecyclePolicy('warm-pool', { warmRetentionMode: 'extended' })` or set on the snapshot when no explicit policy is passed), `batch-worker` (5 min idle terminate, 4 h max lifetime), `ephemeral-session` (15 min idle, 30 min pending-approval grace, requires `archiveFlushed: true` so captured session data finishes flushing to the Archive before wind-down), and `always-on` (`keep_warm`).
+Five built-in `InfrastructureResourceClass` profiles supply defaults through `defaultInfrastructureResourceLifecyclePolicy`: `warm-interactive` (8 min suspend / 3 h stop, no lifetime or suspension limit: its age counts time asleep, so a limit would destroy it right after it wakes), `warm-pool` (5 min idle by default, or 60 min when `warmRetentionMode: 'extended'` is passed to `defaultInfrastructureResourceLifecyclePolicy('warm-pool', { warmRetentionMode: 'extended' })` or set on the snapshot when no explicit policy is passed), `batch-worker` (5 min idle terminate, 4 h max lifetime), `ephemeral-session` (15 min idle, 30 min pending-approval grace, requires `archiveFlushed: true` so captured session data finishes flushing to the Archive before wind-down), and `always-on` (`keep_warm`).
 
 ```ts
 import {

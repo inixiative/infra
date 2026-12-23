@@ -34,7 +34,6 @@ describe('defaultInfrastructureResourceLifecyclePolicy and evaluateInfrastructur
     const policy = defaultInfrastructureResourceLifecyclePolicy('warm-interactive');
     expect(policy.idleSuspendMs).toBe(8 * MINUTE);
     expect(policy.idleStopMs).toBe(3 * HOUR);
-    expect(policy.maxLifetimeMs).toBe(24 * HOUR);
 
     const beforeIdle = evaluateInfrastructureResourceLifecycle(
       baseSnapshot({ lastActivityAtMs: BASE_TIME - 7 * MINUTE }),
@@ -60,6 +59,35 @@ describe('defaultInfrastructureResourceLifecyclePolicy and evaluateInfrastructur
       BASE_TIME,
     );
     expect(railwayAt3h.action).toBe('drain');
+  });
+
+  it('never terminates a warm-interactive resource for its age or its time suspended', () => {
+    const wokenAfterAMonth = evaluateInfrastructureResourceLifecycle(
+      baseSnapshot({ createdAtMs: BASE_TIME - 30 * DAY, stateEnteredAtMs: BASE_TIME - MINUTE }),
+      BASE_TIME,
+    );
+    expect(wokenAfterAMonth.action).toBe('none');
+
+    const idleAfterAMonth = evaluateInfrastructureResourceLifecycle(
+      baseSnapshot({
+        state: 'draining',
+        createdAtMs: BASE_TIME - 30 * DAY,
+        lastActivityAtMs: BASE_TIME - 10 * MINUTE,
+        stateEnteredAtMs: BASE_TIME - 2 * MINUTE,
+      }),
+      BASE_TIME,
+    );
+    expect(idleAfterAMonth.action).toBe('suspend');
+
+    const suspendedForAMonth = evaluateInfrastructureResourceLifecycle(
+      baseSnapshot({
+        state: 'suspended',
+        createdAtMs: BASE_TIME - 30 * DAY,
+        stateEnteredAtMs: BASE_TIME - 30 * DAY,
+      }),
+      BASE_TIME,
+    );
+    expect(suspendedForAMonth.action).toBe('none');
   });
 
   it('separates rssMemoryMb recycle checks from provisionedMemoryMb suspend-cap checks', () => {
