@@ -371,6 +371,10 @@ Every symbol is available from the root entry (`@inixiative/infra`) or from its 
 
 **Footprint (`v0.3.8`):** 8,922 lines (347.5 KB) of production TypeScript across 407 files in `src/`; 4,814 lines (174.3 KB) across 16 files in `tests/` (15 test files plus `tests/stubSend.ts`: 133 tests, 604 assertions).
 
+## Contributing
+
+Contributions are welcome. Read the [contributing guide](https://github.com/inixiative/.github/blob/main/CONTRIBUTING.md) before you open a pull request. Aron Greenspan and the inixiative project own all inixiative work, and merged contributions become theirs under the contributor agreement.
+
 ## License
 
 MIT
